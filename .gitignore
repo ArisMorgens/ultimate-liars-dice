@@ -1,1 +1,3 @@
 .venv
+/server/profiles/custom/
+__pycache__/
