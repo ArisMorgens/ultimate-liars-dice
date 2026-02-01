@@ -35,6 +35,10 @@ body {
   font-weight: bold;
 }
 
+.player-label {
+  display: block;
+}
+
 #table_bottom {
   margin-top: auto;
   display: flex;
@@ -49,6 +53,31 @@ body {
   background: #0f172a;
   color: #fff;
   font-weight: bold;
+}
+
+.dice-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.dice-img {
+  width: 24px;
+  height: 24px;
+  image-rendering: auto;
+}
+
+.dice-img.loss-highlight {
+  filter: sepia(1) saturate(5) hue-rotate(-20deg) brightness(0.9);
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.6);
+  border-radius: 4px;
+}
+
+#you_card .dice-img {
+  width: 28px;
+  height: 28px;
 }
 
 #bidding_board {

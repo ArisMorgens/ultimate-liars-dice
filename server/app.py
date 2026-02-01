@@ -17,6 +17,17 @@ socketio = SocketIO(app, cors_allowed_origins="*")
 game = GameState()
 
 
+def get_available_dice_sets():
+    dice_root = os.path.join(BASE_DIR, "static", "assets", "dice")
+    if not os.path.isdir(dice_root):
+        return ["default"]
+    sets = [name for name in os.listdir(dice_root) if os.path.isdir(os.path.join(dice_root, name))]
+    if "default" in sets:
+        sets.remove("default")
+        sets.insert(0, "default")
+    return sets
+
+
 def build_available_profiles_payload():
     profiles = []
     for p in game.profile_manager.standard_profiles:
@@ -92,7 +103,8 @@ def index():
 @socketio.on("request_profiles")
 def send_profiles():
     emit("available_profiles", {
-        "profiles": build_available_profiles_payload()
+        "profiles": build_available_profiles_payload(),
+        "dice_sets": get_available_dice_sets()
     })
 
 
@@ -181,6 +193,9 @@ def join_profile(data):
         game.players.append(token)
 
     if game.lobby_creator_token is None:
+        dice_theme = data.get("dice_theme") or "default"
+        # Store dice theme for this player
+        game.token_dice_theme[token] = dice_theme
         game.lobby_creator_token = token
 
     # Ensure dice exist for this profile
@@ -223,7 +238,8 @@ def join_profile(data):
 
     # Broadcast available profiles
     socketio.emit("available_profiles", {
-        "profiles": build_available_profiles_payload()
+        "profiles": build_available_profiles_payload(),
+        "dice_sets": get_available_dice_sets()
     })
 
     # Broadcast updated dice to all players
@@ -386,6 +402,13 @@ def on_call_liar():
         emit("error", {"msg": "Not your turn!"}, room=sid)
         return
 
+    # Snapshot dice before applying losses so reveal matches the actual rolls
+    pre_all_dice = {}
+    tokens_for_dice = game.all_game_players if game.all_game_players else game.players
+    for t in tokens_for_dice:
+        profile = game.get_profile_name(t)
+        pre_all_dice[profile] = list(game.dice.get(profile, []))
+
     success, message, result = game.resolve_challenge(token)
     if not success:
         emit("error", {"msg": message}, room=sid)
@@ -393,11 +416,6 @@ def on_call_liar():
 
     if result:
         # Build all revealed dice for the challenge resolution display
-        all_dice = {}
-        for t in game.players:
-            profile = game.get_profile_name(t)
-            all_dice[profile] = game.dice.get(profile, [])
-        
         socketio.emit("round_result", {
             "bid": result["bid"],
             "actual": result["actual"],
@@ -406,16 +424,21 @@ def on_call_liar():
             "losses": {game.get_profile_name(t): loss for t, loss in result["loss_map"].items()},
             "winner": game.get_profile_name(result["winner"]),
             "eliminated": [game.get_profile_name(t) for t in result.get("eliminated", [])],
-            "all_dice": all_dice
+            "all_dice": pre_all_dice,
+            "dice_themes": {game.get_profile_name(t): game.token_dice_theme.get(t, "default") for t in tokens_for_dice}
         }, namespace="/")
 
     if game.game_over:
-        socketio.emit("game_over", {"winner": game.get_profile_name(game.winner_token)}, namespace="/")
+        def emit_game_over():
+            socketio.sleep(3)
+            emit_state_to_all()
+            socketio.emit("game_over", {"winner": game.get_profile_name(game.winner_token)}, namespace="/")
+
+        socketio.start_background_task(emit_game_over)
     else:
         current_profile = game.token_to_profile.get(game.get_current_player(), None)
         socketio.emit("turn_update", {"current_turn": current_profile}, namespace="/")
-
-    emit_state_to_all()
+        emit_state_to_all()
 
 
 @socketio.on("rematch_accept")

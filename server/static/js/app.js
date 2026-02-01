@@ -10,6 +10,7 @@ let rematchModal = null;
 let rematchYesButton = null;
 let showingRevealedDice = false;  // Track if we're showing revealed dice during challenge
 let revealedDice = {};  // Store revealed dice to display
+let revealedLosses = {};  // Store losses to highlight dice
 
 // Generate or retrieve persistent player token
 function initializePlayerToken() {
@@ -23,6 +24,8 @@ function initializePlayerToken() {
 
 initializePlayerToken();
 
+let diceTheme = localStorage.getItem("diceTheme") || "default";
+
 rematchModal = document.getElementById("rematch_modal");
 rematchYesButton = document.getElementById("rematch_yes");
 rematchYesButton.addEventListener("click", () => {
@@ -30,6 +33,18 @@ rematchYesButton.addEventListener("click", () => {
   rematchYesButton.disabled = true;
   rematchYesButton.textContent = "Waiting...";
 });
+
+const diceThemeSelect = document.getElementById("dice_theme");
+if (diceThemeSelect) {
+  diceThemeSelect.value = diceTheme;
+  diceThemeSelect.addEventListener("change", () => {
+    diceTheme = diceThemeSelect.value || "default";
+    localStorage.setItem("diceTheme", diceTheme);
+    if (lastState) {
+      renderState(lastState);
+    }
+  });
+}
 
 // Request available profiles
 socket.emit("request_profiles");
@@ -47,12 +62,26 @@ socket.on("available_profiles", (data) => {
     option.textContent = `${p.name} ${p.emoji || ""}`;
     select.appendChild(option);
   });
+
+  const diceSelect = document.getElementById("dice_theme");
+  if (diceSelect && data.dice_sets) {
+    diceSelect.innerHTML = "";
+    data.dice_sets.forEach(setName => {
+      const option = document.createElement("option");
+      option.value = setName;
+      option.textContent = setName;
+      if (setName === diceTheme) {
+        option.selected = true;
+      }
+      diceSelect.appendChild(option);
+    });
+  }
 });
 
 // Join profile
 function joinProfile() {
   profile = document.getElementById("profile").value;
-  socket.emit("join_profile", {profile, token: playerToken});
+  socket.emit("join_profile", {profile, token: playerToken, dice_theme: diceTheme});
   document.getElementById("profile_selection").style.display = "none";
   document.getElementById("game_ui").style.display = "block";
   // Display your profile
@@ -101,9 +130,21 @@ socket.on("game_started", (data) => {
   document.getElementById("selected_gatling").textContent = data.gatling ? "On" : "Off";
 });
 
-function formatDice(dice) {
+function diceImageSrc(value, themeOverride) {
+  const theme = themeOverride || diceTheme || "default";
+  return `/static/assets/dice/${theme}/${value}.png`;
+}
+
+function formatDice(dice, highlightCount = 0, themeOverride) {
   if (!dice || dice.length === 0) return "-";
-  return dice.map(d => (d === 6 ? "★" : d)).join(" ");
+  const total = dice.length;
+  const highlightFrom = Math.max(0, total - (highlightCount || 0));
+  return dice
+    .map((value, index) => {
+      const highlightClass = index >= highlightFrom ? " loss-highlight" : "";
+      return `<img class="dice-img${highlightClass}" src="${diceImageSrc(value, themeOverride)}" alt="${value}" />`;
+    })
+    .join("");
 }
 
 function renderState(data) {
@@ -115,6 +156,7 @@ function renderState(data) {
   if (data.phase === "roll" && data.has_rolled && showingRevealedDice) {
     showingRevealedDice = false;
     revealedDice = {};
+    revealedLosses = {};
   }
 
   updateTurnDisplay(data.current_turn);
@@ -140,7 +182,13 @@ function renderState(data) {
   const wildNoteText = data.gatling ? "(Wild dice: Follow bidding sequence)" : "";
   document.getElementById("wild_note").textContent = wildNoteText;
 
-  document.getElementById("your_dice").textContent = formatDice(data.your_dice);
+  if (showingRevealedDice && profile && revealedDice[profile]) {
+    const highlightCount = revealedLosses[profile] || 0;
+    const theme = (lastState && lastState.dice_themes && lastState.dice_themes[profile]) || diceTheme;
+    document.getElementById("your_dice").innerHTML = formatDice(revealedDice[profile], highlightCount, theme);
+  } else {
+    document.getElementById("your_dice").innerHTML = formatDice(data.your_dice);
+  }
 
   const countsList = document.getElementById("dice_counts");
   countsList.innerHTML = "";
@@ -159,11 +207,13 @@ function renderState(data) {
   const hasDice = (data.dice_counts && data.dice_counts[profile] > 0) || false;
   rollButton.disabled = data.phase !== "roll" || data.has_rolled || data.game_over || !hasDice;
 
-  if (data.game_over && data.winner) {
+  if (data.game_over && data.winner && !showingRevealedDice) {
     document.getElementById("log").textContent = `Game over! Winner: ${data.winner}`;
   }
 
-  renderPlayers(data.players, data.current_turn, showingRevealedDice ? revealedDice : {});
+  const displayPlayers = data.all_players || data.players;
+  const themeMap = data.dice_themes || {};
+  renderPlayers(displayPlayers, data.current_turn, showingRevealedDice ? revealedDice : {}, showingRevealedDice ? revealedLosses : {}, themeMap);
   renderBiddingBoard(data);
 }
 
@@ -300,7 +350,7 @@ function buildBiddingSequence(useWild, maxDice) {
   return sequence;
 }
 
-function renderPlayers(players, currentPlayerProfile, allDice = {}) {
+function renderPlayers(players, currentPlayerProfile, allDice = {}, lossMap = {}, themeMap = {}) {
   const tableTop = document.getElementById("table_top");
   tableTop.innerHTML = "";
 
@@ -322,10 +372,10 @@ function renderPlayers(players, currentPlayerProfile, allDice = {}) {
     const label = isYou ? "You" : name;
     
     // Show dice for all players if provided (during challenge resolution)
-    const diceStr = allDice[name] ? formatDice(allDice[name]) : "";
-    const diceDisplay = diceStr ? `\n${diceStr}` : "";
+    const diceStr = allDice[name] ? formatDice(allDice[name], lossMap[name], themeMap[name]) : "";
+    const diceDisplay = diceStr ? `<div class="dice-row">${diceStr}</div>` : "";
     
-    pill.textContent = label + status + diceDisplay;
+    pill.innerHTML = `<span class="player-label">${label}${status}</span>${diceDisplay}`;
     tableTop.appendChild(pill);
   });
 
@@ -336,8 +386,9 @@ function renderPlayers(players, currentPlayerProfile, allDice = {}) {
   
   if (profile && hasDiceToShow && (hasRolled || Object.keys(allDice).length > 0)) {
     // Prefer allDice if provided (during challenge resolution), otherwise use lastState
-    const yourDiceDisplay = allDice[profile] ? formatDice(allDice[profile]) : (lastState && lastState.your_dice ? formatDice(lastState.your_dice) : "");
-    youCard.textContent = `You: ${profile}\n${yourDiceDisplay}`;
+    const yourTheme = themeMap[profile] || (lastState && lastState.dice_themes ? lastState.dice_themes[profile] : undefined) || diceTheme;
+    const yourDiceDisplay = allDice[profile] ? formatDice(allDice[profile], lossMap[profile], yourTheme) : (lastState && lastState.your_dice ? formatDice(lastState.your_dice, 0, yourTheme) : "");
+    youCard.innerHTML = `<div>You: ${profile}</div><div class="dice-row">${yourDiceDisplay}</div>`;
   } else {
     youCard.textContent = profile ? `You: ${profile}` : "You";
   }
@@ -393,6 +444,14 @@ socket.on("gatling_set", (data) => {
 socket.on("reconnect_state", (data) => {
   document.getElementById("your_profile").textContent = data.profile;
   profile = data.profile;
+  if (data.state && data.state.dice_themes && data.state.dice_themes[profile]) {
+    diceTheme = data.state.dice_themes[profile];
+    localStorage.setItem("diceTheme", diceTheme);
+    const diceSelect = document.getElementById("dice_theme");
+    if (diceSelect) {
+      diceSelect.value = diceTheme;
+    }
+  }
   document.getElementById("profile_selection").style.display = "none";
   document.getElementById("game_ui").style.display = "block";
   if (data.state) {
@@ -468,7 +527,10 @@ socket.on("round_result", (data) => {
     showingRevealedDice = true;
     // Store revealed dice globally so they persist through state updates
     revealedDice = { ...data.all_dice };
-    renderPlayers(lastState.players, lastState.current_turn, data.all_dice);
+    revealedLosses = { ...(data.losses || {}) };
+    const displayPlayers = (lastState && lastState.all_players) ? lastState.all_players : lastState.players;
+    const themeMap = data.dice_themes || (lastState && lastState.dice_themes) || {};
+    renderPlayers(displayPlayers, lastState.current_turn, data.all_dice, revealedLosses, themeMap);
     
     // Re-render the bidding board to keep it visible during challenge
     renderBiddingBoard(lastState);
@@ -476,7 +538,10 @@ socket.on("round_result", (data) => {
     // Also update youCard with revealed dice
     const youCard = document.getElementById("you_card");
     if (profile && data.all_dice[profile]) {
-      youCard.textContent = `You: ${profile}\n${formatDice(data.all_dice[profile])}`;
+      const highlightCount = revealedLosses[profile] || 0;
+      const themeMap = data.dice_themes || (lastState && lastState.dice_themes) || {};
+      const yourTheme = themeMap[profile] || diceTheme;
+      youCard.innerHTML = `<div>You: ${profile}</div><div class="dice-row">${formatDice(data.all_dice[profile], highlightCount, yourTheme)}</div>`;
     }
     
     // Dice will stay visible until players roll in the next phase
@@ -494,6 +559,7 @@ socket.on("rematch_reset", (data) => {
   // Reset revealed dice flags
   showingRevealedDice = false;
   revealedDice = {};
+  revealedLosses = {};
   
   // Reset rematch button state
   rematchYesButton.disabled = false;

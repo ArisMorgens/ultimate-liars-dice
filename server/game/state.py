@@ -29,6 +29,7 @@ class GameState:
         self.rolled_tokens = set()
         self.rematch_votes = set()
         self.all_game_players = []  # Track all players who were in the game (for rematch voting)
+        self.token_dice_theme = {}  # token -> dice theme
 
     def get_available_profiles(self):
         return self.profile_manager.get_available_profiles()
@@ -325,6 +326,7 @@ class GameState:
             "players": [self.get_profile_name(t) for t in self.players],
             "all_players": [self.get_profile_name(t) for t in display_tokens],
             "dice_counts": {self.get_profile_name(t): self.token_dice_count.get(t, 0) for t in display_tokens},
+            "dice_themes": {self.get_profile_name(t): self.token_dice_theme.get(t, "default") for t in display_tokens},
             "your_dice": your_dice,
             "current_turn": current_profile,
             "current_bid": None if self.current_bid is None else {

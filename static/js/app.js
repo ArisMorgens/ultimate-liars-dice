@@ -19,6 +19,8 @@ function initializePlayerToken() {
 
 initializePlayerToken();
 
+let diceTheme = localStorage.getItem("diceTheme") || "default";
+
 // Request available profiles
 socket.emit("request_profiles");
 
@@ -35,12 +37,38 @@ socket.on("available_profiles", (data) => {
     option.textContent = `${p.name} ${p.emoji || ""}`;
     select.appendChild(option);
   });
+
+  const diceSelect = document.getElementById("dice_theme");
+  if (diceSelect && data.dice_sets) {
+    diceSelect.innerHTML = "";
+    data.dice_sets.forEach(setName => {
+      const option = document.createElement("option");
+      option.value = setName;
+      option.textContent = setName;
+      if (setName === diceTheme) {
+        option.selected = true;
+      }
+      diceSelect.appendChild(option);
+    });
+  }
 });
+
+const diceThemeSelect = document.getElementById("dice_theme");
+if (diceThemeSelect) {
+  diceThemeSelect.value = diceTheme;
+  diceThemeSelect.addEventListener("change", () => {
+    diceTheme = diceThemeSelect.value || "default";
+    localStorage.setItem("diceTheme", diceTheme);
+    if (lastState) {
+      renderState(lastState);
+    }
+  });
+}
 
 // Join profile
 function joinProfile() {
   profile = document.getElementById("profile").value;
-  socket.emit("join_profile", {profile, token: playerToken});
+  socket.emit("join_profile", {profile, token: playerToken, dice_theme: diceTheme});
   document.getElementById("profile_selection").style.display = "none";
   document.getElementById("game_ui").style.display = "block";
   // Display your profile
@@ -75,9 +103,21 @@ socket.on("game_started", (data) => {
   document.getElementById("selected_gatling").textContent = data.gatling ? "On" : "Off";
 });
 
-function formatDice(dice) {
+function diceImageSrc(value, themeOverride) {
+  const theme = themeOverride || diceTheme || "default";
+  return `/static/assets/dice/${theme}/${value}.png`;
+}
+
+function formatDice(dice, highlightCount = 0, themeOverride) {
   if (!dice || dice.length === 0) return "-";
-  return dice.map(d => (d === 6 ? "★" : d)).join(" ");
+  const total = dice.length;
+  const highlightFrom = Math.max(0, total - (highlightCount || 0));
+  return dice
+    .map((value, index) => {
+      const highlightClass = index >= highlightFrom ? " loss-highlight" : "";
+      return `<img class="dice-img${highlightClass}" src="${diceImageSrc(value, themeOverride)}" alt="${value}" />`;
+    })
+    .join("");
 }
 
 function renderState(data) {
@@ -98,7 +138,7 @@ function renderState(data) {
   const wildNoteText = data.gatling ? "(Wild dice: Follow bidding sequence)" : "";
   document.getElementById("wild_note").textContent = wildNoteText;
 
-  document.getElementById("your_dice").textContent = formatDice(data.your_dice);
+  document.getElementById("your_dice").innerHTML = formatDice(data.your_dice);
 
   const countsList = document.getElementById("dice_counts");
   countsList.innerHTML = "";
@@ -306,6 +346,14 @@ socket.on("gatling_set", (data) => {
 socket.on("reconnect_state", (data) => {
   document.getElementById("your_profile").textContent = data.profile;
   profile = data.profile;
+  if (data.state && data.state.dice_themes && data.state.dice_themes[profile]) {
+    diceTheme = data.state.dice_themes[profile];
+    localStorage.setItem("diceTheme", diceTheme);
+    const diceSelect = document.getElementById("dice_theme");
+    if (diceSelect) {
+      diceSelect.value = diceTheme;
+    }
+  }
   document.getElementById("profile_selection").style.display = "none";
   document.getElementById("game_ui").style.display = "block";
   if (data.state) {
