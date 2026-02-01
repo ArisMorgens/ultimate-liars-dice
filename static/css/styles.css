@@ -1,0 +1,97 @@
+body {
+  font-family: Arial, sans-serif;
+  margin: 0;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+#table_top {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin: 16px 0 24px;
+  flex-wrap: wrap;
+}
+
+.player-pill {
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: #f2f2f2;
+  border: 1px solid #ddd;
+}
+
+.player-pill.current {
+  border-color: #3b82f6;
+  background: #e0ecff;
+  font-weight: bold;
+}
+
+.player-pill.you {
+  border-color: #16a34a;
+  background: #e6f7ec;
+  font-weight: bold;
+}
+
+#table_bottom {
+  margin-top: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px 0 8px;
+}
+
+#you_card {
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #fff;
+  font-weight: bold;
+}
+
+#bidding_board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+  gap: 8px;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.bid-cell {
+  padding: 10px 8px;
+  text-align: center;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #f9fafb;
+  cursor: pointer;
+  user-select: none;
+}
+
+.bid-cell.selected {
+  border-color: #2563eb;
+  background: #e0ecff;
+  font-weight: bold;
+}
+
+#value_picker {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.value-pill {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid #ddd;
+  background: #fff;
+  cursor: pointer;
+}
+
+.value-pill.selected {
+  border-color: #16a34a;
+  background: #e6f7ec;
+  font-weight: bold;
+}

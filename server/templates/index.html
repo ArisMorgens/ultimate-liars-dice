@@ -2,6 +2,7 @@
 <html>
 <head>
   <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <link rel="stylesheet" href="/static/css/styles.css" />
 </head>
 <body>
 
@@ -14,8 +15,7 @@
   <button onclick="joinProfile()">Join</button>
 </div>
 
-<h3>Players:</h3>
-<ul id="player_list"></ul>
+<div id="table_top"></div>
 
 <!-- Game UI (hidden initially) -->
 <div id="game_ui" style="display: none;">
@@ -33,165 +33,51 @@
       <option value="standard" selected>Standard (increase count/value)</option>
       <option value="increase_count_only">Increase count only</option>
     </select>
+    <label for="gatling" style="margin-left: 12px;">Gatling:</label>
+    <input id="gatling" type="checkbox" />
   </div>
 
   <div>Selected bidding mode: <span id="selected_mode">None</span></div>
+  <div>Gatling: <span id="selected_gatling">Off</span></div>
 
   <pre id="countdown"></pre>
+  <div id="phase" style="margin: 10px 0;"></div>
   <div id="turn" style="font-size: 18px; font-weight: bold; margin: 20px 0;"></div>
-  <pre id="state"></pre>
+
+  <div id="bid_section" style="margin: 20px 0;">
+    <div>Current bid: <span id="current_bid">None</span></div>
+    <div id="bidding_board" style="margin-top: 12px;"></div>
+    <div id="value_picker" style="margin-top: 10px;"></div>
+    <div style="margin-top: 10px;">
+      <span id="wild_note" style="color: gray;"></span>
+    </div>
+    <div style="margin-top: 10px;">
+      <button onclick="makeBid()">Make Bid</button>
+      <button onclick="callLiar()">Call Liar</button>
+    </div>
+  </div>
+
+  <div id="dice_info" style="margin: 20px 0;">
+    <div>Your dice: <span id="your_dice">-</span></div>
+    <div>Dice counts:</div>
+    <ul id="dice_counts"></ul>
+  </div>
+
+  <pre id="log"></pre>
 </div>
 
-<script>
-const socket = io();
-let profile = null;
-let playerToken = null;
+<div id="table_bottom">
+  <div id="you_card">You</div>
+</div>
 
-// Generate or retrieve persistent player token
-function initializePlayerToken() {
-  playerToken = localStorage.getItem("playerToken");
-  if (!playerToken) {
-    // Generate a new unique token
-    playerToken = "player_" + Date.now() + "_" + Math.random().toString(36).substr(2, 9);
-    localStorage.setItem("playerToken", playerToken);
-  }
-}
-
-initializePlayerToken();
-
-// Request available profiles
-socket.emit("request_profiles");
-
-// Attempt auto-reconnect if token already has a profile
-socket.emit("reconnect_with_token", { token: playerToken });
-
-// Populate dropdown dynamically
-socket.on("available_profiles", (data) => {
-  const select = document.getElementById("profile");
-  select.innerHTML = "";
-  data.profiles.forEach(p => {
-    const option = document.createElement("option");
-    option.value = p.name;
-    option.textContent = `${p.name} ${p.emoji || ""}`;
-    select.appendChild(option);
-  });
-});
-
-// Join profile
-function joinProfile() {
-  profile = document.getElementById("profile").value;
-  socket.emit("join_profile", {profile, token: playerToken});
-  document.getElementById("profile_selection").style.display = "none";
-  document.getElementById("game_ui").style.display = "block";
-  // Display your profile
-  document.getElementById("your_profile").textContent = profile;
-  console.log("Joined as:", profile);
-}
-
-// Ready / Not Ready
-function ready() { socket.emit("ready"); }
-function notReady() { socket.emit("not_ready"); }
-
-// Countdown
-socket.on("countdown", (data) => {
-  document.getElementById("countdown").textContent =
-    "Game starts in " + data.remaining + "...";
-});
-socket.on("countdown_stopped", () => {
-  document.getElementById("countdown").textContent = "Countdown stopped!";
-});
-
-// Game started
-socket.on("game_started", (data) => {
-  document.getElementById("countdown").textContent = "";
-  document.getElementById("mode_controls").style.display = "none";
-  document.querySelector("button[onclick='ready()']").style.display = "none";
-  document.querySelector("button[onclick='notReady()']").style.display = "none";
-
-  document.getElementById("turn").textContent =
-    "Turn order: " + JSON.stringify(data.players) + "\n";
-  updateTurnDisplay(data.turn);
-  document.getElementById("selected_mode").textContent = data.bidding_mode;
-});
-
-// Roll
-function roll() { socket.emit("roll"); }
-
-// State updates
-socket.on("state", (data) => {
-  document.getElementById("state").textContent = JSON.stringify(data, null, 2);
-});
-
-// Turn updates
-socket.on("turn_update", (data) => {
-  console.log("Turn update received:", data.current_turn, "Your profile:", profile);
-  updateTurnDisplay(data.current_turn);
-});
-
-// Helper function to display turn with "Your turn" if applicable
-function updateTurnDisplay(currentPlayerProfile) {
-  let turnText;
-  if (currentPlayerProfile && profile && currentPlayerProfile === profile) {
-    turnText = "Your turn";
-  } else if (currentPlayerProfile) {
-    turnText = currentPlayerProfile + "'s turn";
-  } else {
-    turnText = "Waiting...";
-  }
-  console.log("Updating turn display:", turnText);
-  document.getElementById("turn").textContent = turnText;
-}
-
-// Errors
-socket.on("error", (data) => { alert(data.msg); });
-
-// Bidding mode selection
-function setMode() {
-  const mode = document.getElementById("mode").value;
-  socket.emit("set_mode", {mode});
-}
-document.getElementById("mode").addEventListener("change", setMode);
-socket.on("mode_set", (data) => {
-  document.getElementById("selected_mode").textContent = data.mode;
-});
-
-// Reconnect state
-socket.on("reconnect_state", (data) => {
-  document.getElementById("your_profile").textContent = data.profile;
-  profile = data.profile;
-  document.getElementById("profile_selection").style.display = "none";
-  document.getElementById("game_ui").style.display = "block";
-  document.getElementById("state").textContent = JSON.stringify(data.dice, null, 2);
-  if (data.current_turn) {
-    updateTurnDisplay(data.current_turn);
-  }
-  if (data.started) {
-    document.getElementById("mode_controls").style.display = "none";
-    document.querySelector("button[onclick='ready()']").style.display = "none";
-    document.querySelector("button[onclick='notReady()']").style.display = "none";
-    document.getElementById("selected_mode").textContent = data.bidding_mode;
-  } else {
-    document.getElementById("mode_controls").style.display = data.is_creator ? "block" : "none";
-    document.getElementById("selected_mode").textContent = data.bidding_mode || "None";
-  }
-});
-
-// If no profile assigned to token, keep profile selection visible
-socket.on("no_profile", () => {
-  document.getElementById("profile_selection").style.display = "block";
-  document.getElementById("game_ui").style.display = "none";
-});
-
-socket.on("player_states", (data) => {
-  const list = document.getElementById("player_list");
-  list.innerHTML = "";
-  data.players.forEach(p => {
-    const li = document.createElement("li");
-    li.textContent = p.name + p.status;
-    list.appendChild(li);
-  });
-});
-
+<div id="rematch_modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); align-items: center; justify-content: center;">
+  <div style="background: #fff; padding: 20px 24px; border-radius: 12px; min-width: 260px; text-align: center;">
+    <h3>Rematch?</h3>
+    <p>Start a new game with the same players.</p>
+    <button id="rematch_yes">Yes</button>
+  </div>
+</div>
+<script src="/static/js/app.js"></script>
 </script>
 
 </body>

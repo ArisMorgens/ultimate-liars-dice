@@ -1,7 +1,15 @@
 from flask import Flask, render_template, request
 from flask_socketio import SocketIO, emit
 import random
-from game.state import GameState
+import os
+import sys
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.abspath(os.path.join(BASE_DIR, ".."))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
+from server.game.state import GameState
 
 app = Flask(__name__)
 socketio = SocketIO(app, cors_allowed_origins="*")
@@ -19,6 +27,21 @@ def build_available_profiles_payload():
             continue
         profiles.append({"name": p.name, "emoji": p.emoji or ""})
     return profiles
+
+
+def emit_state_to_all():
+    for token in game.players:
+        sid = game.token_to_sid.get(token)
+        if not sid:
+            continue
+        socketio.emit("state", game.build_player_state(token), room=sid)
+
+
+def emit_state_to_token(token):
+    sid = game.token_to_sid.get(token)
+    if not sid:
+        return
+    socketio.emit("state", game.build_player_state(token), room=sid)
 
 
 # ----------------- Countdown logic -----------------
@@ -45,15 +68,15 @@ def check_start_countdown():
                 socketio.emit("countdown_stopped", namespace="/")
                 return
 
-            game.started = True
-            game.roll_all_dice()
+            game.start_game()
             current_profile = game.token_to_profile.get(game.get_current_player(), None)
             socketio.emit("game_started", {
                 "players": [game.token_to_profile.get(t, "Unknown") for t in game.players],
                 "turn": current_profile,
-                "dice": game.dice,
-                "bidding_mode": game.settings["bidding_mode"]
+                "bidding_mode": game.settings["bidding_mode"],
+                "gatling": game.settings["gatling"]
             }, namespace="/")
+            emit_state_to_all()
 
         socketio.start_background_task(countdown)
 
@@ -89,12 +112,7 @@ def reconnect_with_token(data):
     game.connected_tokens.add(token)
 
     emit("reconnect_state", {
-        "players": [game.token_to_profile.get(t, "Unknown") for t in game.players],
-        "dice": game.dice,
-        "current_turn": game.token_to_profile.get(game.get_current_player(), None),
-        "started": game.started,
-        "ready": len([t for t in game.players if t in game.ready]),
-        "bidding_mode": game.settings["bidding_mode"],
+        "state": game.build_player_state(token),
         "profile": existing_profile,
         "token": token,
         "is_creator": token == game.lobby_creator_token
@@ -169,12 +187,7 @@ def join_profile(data):
 
     # Send reconnect state to this player
     emit("reconnect_state", {
-        "players": [game.token_to_profile.get(t, "Unknown") for t in game.players],
-        "dice": game.dice,
-        "current_turn": game.token_to_profile.get(game.get_current_player(), None),
-        "started": game.started,
-        "ready": len([t for t in game.players if t in game.ready]),
-        "bidding_mode": game.settings["bidding_mode"],
+        "state": game.build_player_state(token),
         "profile": profile_name,
         "token": token,
         "is_creator": token == game.lobby_creator_token
@@ -212,7 +225,7 @@ def join_profile(data):
     })
 
     # Broadcast updated dice to all players
-    socketio.emit("state", game.dice, namespace="/")
+    emit_state_to_all()
 
 
 @socketio.on("ready")
@@ -302,18 +315,185 @@ def on_roll():
         emit("error", {"msg": "Game has not started yet."}, room=sid)
         return
 
+    if game.phase != "roll":
+        emit("error", {"msg": "Rolling is not active."}, room=sid)
+        return
+
+    if token in game.rolled_tokens:
+        emit("error", {"msg": "You already rolled this round."}, room=sid)
+        return
+
+    if game.token_dice_count.get(token, 0) <= 0:
+        emit("error", {"msg": "No dice remaining."}, room=sid)
+        return
+
+    game.roll_dice(token)
+    game.mark_rolled(token)
+    emit_state_to_all()
+
+    if game.all_active_rolled():
+        game.phase = "bidding"
+        current_profile = game.token_to_profile.get(game.get_current_player(), None)
+        socketio.emit("turn_update", {"current_turn": current_profile}, namespace="/")
+        emit_state_to_all()
+
+
+# ----------------- Bidding -----------------
+@socketio.on("make_bid")
+def on_make_bid(data):
+    sid = request.sid
+    token = game.sid_to_token.get(sid)
+    if not token:
+        emit("error", {"msg": "Not connected properly"}, room=sid)
+        return
+
+    count = data.get("count")
+    value = data.get("value")
+    if count is None or value is None:
+        emit("error", {"msg": "Invalid bid"}, room=sid)
+        return
+
+    try:
+        count = int(count)
+        value = int(value)
+    except ValueError:
+        emit("error", {"msg": "Invalid bid"}, room=sid)
+        return
+
+    success, message = game.place_bid(token, count, value)
+    if not success:
+        emit("error", {"msg": message}, room=sid)
+        return
+
+    game.advance_turn()
+    current_profile = game.token_to_profile.get(game.get_current_player(), None)
+    socketio.emit("turn_update", {"current_turn": current_profile}, namespace="/")
+    emit_state_to_all()
+
+
+@socketio.on("call_liar")
+def on_call_liar():
+    sid = request.sid
+    token = game.sid_to_token.get(sid)
+    if not token:
+        emit("error", {"msg": "Not connected properly"}, room=sid)
+        return
+
     current_token = game.get_current_player()
     if token != current_token:
         emit("error", {"msg": "Not your turn!"}, room=sid)
         return
 
-    # Roll dice only for current player
-    game.roll_dice(token)
-    socketio.emit("state", game.dice, namespace="/")
+    success, message, result = game.resolve_challenge(token)
+    if not success:
+        emit("error", {"msg": message}, room=sid)
+        return
 
-    game.advance_turn()
-    current_profile = game.token_to_profile.get(game.get_current_player(), None)
-    socketio.emit("turn_update", {"current_turn": current_profile}, namespace="/")
+    if result:
+        # Build all revealed dice for the challenge resolution display
+        all_dice = {}
+        for t in game.players:
+            profile = game.get_profile_name(t)
+            all_dice[profile] = game.dice.get(profile, [])
+        
+        socketio.emit("round_result", {
+            "bid": result["bid"],
+            "actual": result["actual"],
+            "bidder": game.get_profile_name(result["bidder"]),
+            "challenger": game.get_profile_name(result["challenger"]),
+            "losses": {game.get_profile_name(t): loss for t, loss in result["loss_map"].items()},
+            "winner": game.get_profile_name(result["winner"]),
+            "eliminated": [game.get_profile_name(t) for t in result.get("eliminated", [])],
+            "all_dice": all_dice
+        }, namespace="/")
+
+    if game.game_over:
+        socketio.emit("game_over", {"winner": game.get_profile_name(game.winner_token)}, namespace="/")
+    else:
+        current_profile = game.token_to_profile.get(game.get_current_player(), None)
+        socketio.emit("turn_update", {"current_turn": current_profile}, namespace="/")
+
+    emit_state_to_all()
+
+
+@socketio.on("rematch_accept")
+def on_rematch_accept():
+    sid = request.sid
+    token = game.sid_to_token.get(sid)
+    if not token:
+        emit("error", {"msg": "Not connected properly"}, room=sid)
+        return
+
+    if not game.game_over:
+        emit("error", {"msg": "Game is not over"}, room=sid)
+        return
+
+    game.rematch_votes.add(token)
+    
+    # Count total players who were in the game (including eliminated ones)
+    total_players = len(game.all_game_players) if game.all_game_players else len(game.players)
+
+    # Check if all players who were in the game have voted for rematch
+    if len(game.rematch_votes) >= total_players and total_players > 1:
+        # Reset game state to lobby
+        game.reset_for_rematch()
+        
+        # Build player states for lobby view
+        player_states = []
+        for t in game.players:
+            player_profile = game.token_to_profile.get(t, "Unknown")
+            is_connected = t in game.connected_tokens
+            is_ready = t in game.ready  # Should be False for all
+            
+            status = []
+            if not is_connected:
+                status.append("disconnected")
+            elif not game.started and is_ready:
+                status.append("ready")
+            elif not game.started and not is_ready:
+                status.append("not ready")
+            
+            player_states.append({
+                "name": player_profile,
+                "connected": is_connected,
+                "ready": is_ready,
+                "status": " (" + ", ".join(status) + ")" if status else ""
+            })
+        
+        # Broadcast rematch reset to ALL players individually with their is_creator status
+        for player_token in game.players:
+            player_sid = game.token_to_sid.get(player_token)
+            if player_sid:
+                socketio.emit("rematch_reset", {
+                    "players": player_states,
+                    "bidding_mode": game.settings["bidding_mode"],
+                    "gatling": game.settings["gatling"],
+                    "is_creator": player_token == game.lobby_creator_token
+                }, room=player_sid, namespace="/")
+
+        player_states = []
+        for t in game.players:
+            player_profile = game.token_to_profile.get(t, "Unknown")
+            is_connected = t in game.connected_tokens
+            is_ready = t in game.ready
+
+            status = []
+            if not is_connected:
+                status.append("disconnected")
+            elif not game.started and is_ready:
+                status.append("ready")
+            elif not game.started and not is_ready:
+                status.append("not ready")
+
+            player_states.append({
+                "name": player_profile,
+                "connected": is_connected,
+                "ready": is_ready,
+                "status": " (" + ", ".join(status) + ")" if status else ""
+            })
+
+        socketio.emit("player_states", {"players": player_states}, namespace="/")
+        emit_state_to_all()
 
 
 # ----------------- Bidding Mode -----------------
@@ -335,6 +515,23 @@ def on_set_mode(data):
         socketio.emit("mode_set", {"mode": mode}, namespace="/")
     else:
         emit("error", {"msg": "Invalid mode"}, room=sid)
+
+
+@socketio.on("set_gatling")
+def on_set_gatling(data):
+    sid = request.sid
+    token = game.sid_to_token.get(sid)
+
+    if token != game.lobby_creator_token:
+        emit("error", {"msg": "Only the lobby creator can toggle gatling"}, room=sid)
+        return
+    if game.started:
+        emit("error", {"msg": "Cannot change gatling after game start"}, room=sid)
+        return
+
+    enabled = bool(data.get("enabled"))
+    game.settings["gatling"] = enabled
+    socketio.emit("gatling_set", {"enabled": enabled}, namespace="/")
 
 
 # ----------------- Connect -----------------
@@ -378,7 +575,7 @@ def on_disconnect():
             })
 
         socketio.emit("player_states", {"players": player_states}, namespace="/")
-        socketio.emit("state", game.dice)
+        emit_state_to_all()
 
 
 

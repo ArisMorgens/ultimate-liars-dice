@@ -1,3 +1,5 @@
 .venv
 /server/profiles/custom/
 __pycache__/
+
+DEVELOPMENT_STRATEGY.md
