@@ -30,7 +30,9 @@ def build_available_profiles_payload():
 
 
 def emit_state_to_all():
-    for token in game.players:
+    # Send state to all players in the game, including eliminated ones
+    players_to_notify = game.all_game_players if game.all_game_players else game.players
+    for token in players_to_notify:
         sid = game.token_to_sid.get(token)
         if not sid:
             continue

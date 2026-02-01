@@ -121,7 +121,9 @@ function renderState(data) {
     document.getElementById("log").textContent = `Game over! Winner: ${data.winner}`;
   }
 
-  renderPlayers(data.players, data.current_turn);
+  // Display all players (active and eliminated) so eliminated players can see the game
+  const displayPlayers = data.all_players || data.players;
+  renderPlayers(displayPlayers, data.current_turn);
   renderBiddingBoard(data);
 }
 

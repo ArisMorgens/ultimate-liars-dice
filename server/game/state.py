@@ -29,7 +29,6 @@ class GameState:
         self.rolled_tokens = set()
         self.rematch_votes = set()
         self.all_game_players = []  # Track all players who were in the game (for rematch voting)
-        self.pending_losses = {}  # Track dice losses that will be applied on next roll
 
     def get_available_profiles(self):
         return self.profile_manager.get_available_profiles()
@@ -93,20 +92,6 @@ class GameState:
         self.connected_tokens.discard(token)
 
     def roll_dice(self, token, n=5):
-        # Apply pending losses before rolling
-        if token in self.pending_losses:
-            loss = self.pending_losses[token]
-            self.token_dice_count[token] = max(0, self.token_dice_count.get(token, n) - loss)
-            del self.pending_losses[token]
-            
-            # Remove player if they have no dice left
-            if self.token_dice_count[token] == 0:
-                self.remove_player(token)
-                profile = self.token_to_profile.get(token)
-                if profile:
-                    self.dice[profile] = []
-                return
-        
         profile = self.token_to_profile.get(token)
         if profile:
             # Only roll for this specific profile
@@ -267,19 +252,15 @@ class GameState:
             if loss_count > 0:
                 loss_map[loser_token] = loss_map.get(loser_token, 0) + loss_count
 
-        # Store pending losses instead of applying immediately
-        # Dice will be removed when players roll in the next round
-        self.pending_losses = loss_map.copy()
-        
-        # Calculate what dice counts will be after losses are applied
-        future_dice_counts = {}
-        for token in self.players:
-            future_dice_counts[token] = self.token_dice_count.get(token, 0) - loss_map.get(token, 0)
-            if future_dice_counts[token] <= 0:
+        # Apply losses to token_dice_count immediately
+        for token in loss_map:
+            self.token_dice_count[token] = max(0, self.token_dice_count.get(token, 0) - loss_map[token])
+            if self.token_dice_count[token] == 0:
                 eliminated.append(token)
-
+                self.remove_player(token)
+        
         # Check if game will be over after losses are applied
-        remaining_players = [t for t in self.players if future_dice_counts.get(t, 0) > 0]
+        remaining_players = [t for t in self.players if self.token_dice_count.get(t, 0) > 0]
         if len(remaining_players) <= 1:
             self.game_over = True
             self.winner_token = remaining_players[0] if remaining_players else self.players[0]
@@ -336,9 +317,14 @@ class GameState:
 
         has_rolled = token in self.rolled_tokens
         
+        # Include all game players (active and eliminated) so eliminated players can watch the game
+        # During gameplay, show all players including eliminated ones
+        display_tokens = self.all_game_players if self.all_game_players else self.players
+        
         return {
             "players": [self.get_profile_name(t) for t in self.players],
-            "dice_counts": {self.get_profile_name(t): self.token_dice_count.get(t, 0) for t in self.players},
+            "all_players": [self.get_profile_name(t) for t in display_tokens],
+            "dice_counts": {self.get_profile_name(t): self.token_dice_count.get(t, 0) for t in display_tokens},
             "your_dice": your_dice,
             "current_turn": current_profile,
             "current_bid": None if self.current_bid is None else {
