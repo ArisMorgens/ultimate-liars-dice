@@ -26,6 +26,11 @@ initializePlayerToken();
 
 let diceTheme = localStorage.getItem("diceTheme") || "default";
 
+// Helper function to format names (show "You" for current player)
+function you(name) {
+  return name === profile ? "You" : name;
+}
+
 rematchModal = document.getElementById("rematch_modal");
 rematchYesButton = document.getElementById("rematch_yes");
 rematchYesButton.addEventListener("click", () => {
@@ -106,16 +111,24 @@ function notReady() {
 
 // Countdown
 socket.on("countdown", (data) => {
-  document.getElementById("countdown").textContent =
+  document.getElementById("log").textContent =
     "Game starts in " + data.remaining + "...";
 });
 socket.on("countdown_stopped", () => {
-  document.getElementById("countdown").textContent = "Countdown stopped!";
+  document.getElementById("log").textContent = "Countdown stopped!";
+});
+
+// Bid made
+socket.on("bid_made", (data) => {
+  const bidderText = you(data.bidder);
+  const diceImageUrl = diceImageSrc(data.value);
+  const message = `Last bid: ${data.count} x <img class="dice-img" src="${diceImageUrl}" alt="${data.value}" style="width: 24px; height: 24px; vertical-align: middle;" /> by ${bidderText}`;
+  document.getElementById("log").innerHTML = message;
 });
 
 // Game started
 socket.on("game_started", (data) => {
-  document.getElementById("countdown").textContent = "";
+  document.getElementById("log").textContent = "";
   document.getElementById("mode_controls").style.display = "none";
   document.querySelector("button[onclick='ready()']").style.display = "none";
   document.querySelector("button[onclick='notReady()']").style.display = "none";
@@ -150,24 +163,22 @@ function formatDice(dice, highlightCount = 0, themeOverride) {
 function renderState(data) {
   if (!data) return;
 
-  lastState = data;
-  
   // When first player rolls after challenge, clear revealed dice
   if (data.phase === "roll" && data.has_rolled && showingRevealedDice) {
     showingRevealedDice = false;
     revealedDice = {};
     revealedLosses = {};
+    // Clear challenge messages when new round starts
+    const logEl = document.getElementById("log");
+    if (!logEl.textContent.includes("Game starts in")) {
+      logEl.textContent = "";
+    }
   }
 
   updateTurnDisplay(data.current_turn);
   
   const phaseLabel = data.phase === "roll" ? "Rolling phase" : (data.phase === "bidding" ? "Bidding phase" : "Waiting...");
   document.getElementById("phase").textContent = phaseLabel;
-
-  const currentBid = data.current_bid
-    ? `${data.current_bid.count} x ${data.current_bid.value === 6 ? "★" : data.current_bid.value} (by ${data.current_bid.bidder})`
-    : "None";
-  document.getElementById("current_bid").textContent = currentBid;
 
   if (data.current_bid) {
     selectedBidCount = data.current_bid.count;
@@ -178,6 +189,8 @@ function renderState(data) {
     selectedBidValue = null;
     selectedBidIsStar = false;
   }
+
+  lastState = data;
 
   const wildNoteText = data.gatling ? "(Wild dice: Follow bidding sequence)" : "";
   document.getElementById("wild_note").textContent = wildNoteText;
@@ -443,7 +456,8 @@ function renderPlayers(players, currentPlayerProfile, allDice = {}, lossMap = {}
     tableTop.appendChild(pill);
   });
 
-  const youCard = document.getElementById("you_card");
+  const yourDiceDisplay = document.getElementById("your_dice_display");
+  const yourDiceLabel = document.getElementById("your_dice_label");
   // Show only the current player's own dice (after they've rolled or during challenge)
   const hasRolled = lastState && lastState.has_rolled;
   const hasDiceToShow = (lastState && lastState.your_dice && lastState.your_dice.length > 0) || Object.keys(allDice).length > 0;
@@ -452,9 +466,11 @@ function renderPlayers(players, currentPlayerProfile, allDice = {}, lossMap = {}
     // Prefer allDice if provided (during challenge resolution), otherwise use lastState
     const yourTheme = themeMap[profile] || (lastState && lastState.dice_themes ? lastState.dice_themes[profile] : undefined) || diceTheme;
     const yourDiceDisplay = allDice[profile] ? formatDice(allDice[profile], lossMap[profile], yourTheme) : (lastState && lastState.your_dice ? formatDice(lastState.your_dice, 0, yourTheme) : "");
-    youCard.innerHTML = `<div>You: ${profile}</div><div class="dice-row">${yourDiceDisplay}</div>`;
+    document.getElementById("your_dice_display").innerHTML = yourDiceDisplay;
+    yourDiceLabel.style.display = "block";
   } else {
-    youCard.textContent = profile ? `You: ${profile}` : "You";
+    document.getElementById("your_dice_display").innerHTML = "";
+    yourDiceLabel.style.display = "none";
   }
 }
 
@@ -466,6 +482,11 @@ socket.on("state", (data) => {
 // Turn updates
 socket.on("turn_update", (data) => {
   updateTurnDisplay(data.current_turn);
+  // Clear only countdown messages (challenge messages should persist)
+  const logEl = document.getElementById("log");
+  if (logEl.textContent.includes("Game starts in") || logEl.textContent.includes("Countdown stopped")) {
+    logEl.textContent = "";
+  }
 });
 
 // Helper function to display turn with "Your turn" if applicable
@@ -569,8 +590,7 @@ function roll() {
 }
 
 socket.on("round_result", (data) => {
-  const bidValue = data.bid.value === 6 ? "★" : data.bid.value;
-  const you = (name) => (name === profile ? "You" : name);
+  const diceImageUrl = diceImageSrc(data.bid.value);
   const challengerText = you(data.challenger);
   const bidderText = you(data.bidder);
   const losses = data.losses || {};
@@ -583,8 +603,8 @@ socket.on("round_result", (data) => {
   const lossMessage = lossParts.length ? lossParts.join(". ") + "." : "";
   const eliminatedNames = (data.eliminated || []).map(you);
   const eliminatedText = eliminatedNames.length ? ` ${eliminatedNames.join(", ")} ${eliminatedNames.length === 1 ? "is" : "are"} eliminated.` : "";
-  const message = `${challengerText} challenged ${bidderText}. Bid was ${data.bid.count} x ${bidValue}. Actual: ${data.actual}. ${lossMessage}`;
-  document.getElementById("log").textContent = message + eliminatedText;
+  const message = `${challengerText} challenged ${bidderText}. Bid was ${data.bid.count} x <img class="dice-img" src="${diceImageUrl}" alt="${data.bid.value}" style="width: 24px; height: 24px; vertical-align: middle;" />. Actual: ${data.actual}. ${lossMessage}`;
+  document.getElementById("log").innerHTML = message + eliminatedText;
   
   // Show all revealed dice during challenge resolution
   if (data.all_dice && lastState) {
@@ -599,13 +619,13 @@ socket.on("round_result", (data) => {
     // Re-render the bidding board to keep it visible during challenge
     renderBiddingBoard(lastState);
     
-    // Also update youCard with revealed dice
-    const youCard = document.getElementById("you_card");
+    // Also update your dice display with revealed dice
+    const yourDiceDisplay = document.getElementById("your_dice_display");
     if (profile && data.all_dice[profile]) {
       const highlightCount = revealedLosses[profile] || 0;
       const themeMap = data.dice_themes || (lastState && lastState.dice_themes) || {};
       const yourTheme = themeMap[profile] || diceTheme;
-      youCard.innerHTML = `<div>You: ${profile}</div><div class="dice-row">${formatDice(data.all_dice[profile], highlightCount, yourTheme)}</div>`;
+      yourDiceDisplay.innerHTML = formatDice(data.all_dice[profile], highlightCount, yourTheme);
     }
     
     // Dice will stay visible until players roll in the next phase

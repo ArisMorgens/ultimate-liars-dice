@@ -49,7 +49,6 @@
   <div id="turn" style="font-size: 18px; font-weight: bold; margin: 20px 0;"></div>
 
   <div id="bid_section" style="margin: 20px 0;">
-    <div>Current bid: <span id="current_bid">None</span></div>
     <div id="bidding_board" style="margin-top: 12px;"></div>
     <div id="value_picker" style="margin-top: 10px;"></div>
     <div style="margin-top: 10px;">
@@ -61,17 +60,19 @@
     </div>
   </div>
 
-  <div id="dice_info" style="margin: 20px 0;">
+  <div id="dice_info" style="margin: 20px 0; display: none;">
     <div>Your dice: <span id="your_dice">-</span></div>
     <div>Dice counts:</div>
     <ul id="dice_counts"></ul>
   </div>
-
-  <pre id="log"></pre>
 </div>
 
 <div id="table_bottom">
-  <div id="you_card">You</div>
+  <div class="game-message-box" id="log"></div>
+  <div class="your-dice-container">
+    <div class="your-dice-label" id="your_dice_label" style="display: none;">My roll:</div>
+    <div id="your_dice_display" class="your-dice-row"></div>
+  </div>
 </div>
 
 <div id="rematch_modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); align-items: center; justify-content: center;">

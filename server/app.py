@@ -398,6 +398,11 @@ def on_make_bid(data):
 
     game.advance_turn()
     current_profile = game.token_to_profile.get(game.get_current_player(), None)
+    
+    # Emit bid message to all players
+    bidder_profile = game.token_to_profile.get(token)
+    socketio.emit("bid_made", {"bidder": bidder_profile, "count": count, "value": value}, namespace="/")
+    
     socketio.emit("turn_update", {"current_turn": current_profile}, namespace="/")
     emit_state_to_all()
 

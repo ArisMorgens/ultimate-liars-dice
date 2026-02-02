@@ -75,10 +75,20 @@ body {
   height: 26px;
 }
 
+@keyframes pulse-border {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(234, 179, 8, 0.7);
+  }
+}
+
 .player-pill.current {
-  border-color: #3b82f6;
-  background: #e0ecff;
-  font-weight: bold;
+  border-color: #eab308;
+  border-width: 2px;
+  background: #f2f2f2;
+  animation: pulse-border 2s ease-in-out infinite;
 }
 
 .player-pill.you {
@@ -90,17 +100,55 @@ body {
 #table_bottom {
   margin-top: auto;
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
   padding: 16px 0 8px;
+  gap: 16px;
 }
 
-#you_card {
-  padding: 12px 18px;
-  border-radius: 12px;
-  background: #0f172a;
-  color: #fff;
-  font-weight: bold;
+.game-message-box {
+  width: 100%;
+  max-width: 600px;
+  min-height: 60px;
+  padding: 12px 16px;
+  border: 2px solid #d1d5db;
+  border-radius: 8px;
+  background: #f9fafb;
+  font-family: Arial, sans-serif;
+  font-size: 15px;
+  color: #374151;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.your-dice-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.your-dice-label {
+  font-size: 18px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.your-dice-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+}
+
+.your-dice-row .dice-img {
+  width: 56px;
+  height: 56px;
 }
 
 .dice-row {
@@ -124,7 +172,7 @@ body {
   gap: 2px;
   justify-content: center;
   align-items: center;
-  min-height: 72px;
+  min-height: 92px;
   width: 100%;
 }
 
