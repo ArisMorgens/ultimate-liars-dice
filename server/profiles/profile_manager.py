@@ -25,7 +25,7 @@ class ProfileManager:
             if os.path.exists(emoji_path):
                 with open(emoji_path, "r", encoding="utf-8") as f:
                     emoji = f.read().strip()
-            image_path = os.path.join(guest_path, "image.png")
+            image_path = os.path.join(guest_path, "profile.png")
             image = image_path if os.path.exists(image_path) else None
             profiles.append(Profile(name="Guest", emoji=emoji, image=image))
         
@@ -37,7 +37,7 @@ class ProfileManager:
                 if name.startswith("__") or not os.path.isdir(folder_path):
                     continue  # skip __pycache__ and files
                 # read optional image and emoji
-                image_path = os.path.join(folder_path, "image.png")
+                image_path = os.path.join(folder_path, "profile.png")
                 emoji_path = os.path.join(folder_path, "emoji.txt")
                 emoji = None
                 if os.path.exists(emoji_path):

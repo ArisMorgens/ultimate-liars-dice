@@ -30,6 +30,7 @@ class GameState:
         self.rematch_votes = set()
         self.all_game_players = []  # Track all players who were in the game (for rematch voting)
         self.token_dice_theme = {}  # token -> dice theme
+        self.token_last_bid = {}  # token -> (count, value) - track each player's last bid
 
     def get_available_profiles(self):
         return self.profile_manager.get_available_profiles()
@@ -116,6 +117,7 @@ class GameState:
         self.game_over = False
         self.winner_token = None
         self.current_bid = None
+        self.token_last_bid = {}
         self.phase = "roll"
         self.rolled_tokens = set()
         self.all_game_players = list(self.players)  # Save all players for rematch voting
@@ -174,6 +176,7 @@ class GameState:
             return False, message
 
         self.current_bid = (count, value, token)
+        self.token_last_bid[token] = (count, value)  # Track this player's last bid
         return True, message
 
     def remove_player(self, token):
@@ -204,6 +207,7 @@ class GameState:
         self.game_over = False
         self.winner_token = None
         self.current_bid = None
+        self.token_last_bid = {}
         self.phase = "lobby"
         self.rolled_tokens = set()
         self.ready = set()  # Clear ready status - players must ready up again
@@ -322,11 +326,27 @@ class GameState:
         # During gameplay, show all players including eliminated ones
         display_tokens = self.all_game_players if self.all_game_players else self.players
         
+        # Build profile images mapping
+        profile_images = {}
+        all_profiles = self.profile_manager.standard_profiles + self.profile_manager.guest_profiles
+        for p in all_profiles:
+            if p.image:
+                profile_images[p.name] = f"/profile_image/{p.name}"
+        
+        # Build player last bids mapping
+        player_last_bids = {}
+        for t in display_tokens:
+            if t in self.token_last_bid:
+                count, value = self.token_last_bid[t]
+                player_last_bids[self.get_profile_name(t)] = {"count": count, "value": value}
+        
         return {
             "players": [self.get_profile_name(t) for t in self.players],
             "all_players": [self.get_profile_name(t) for t in display_tokens],
             "dice_counts": {self.get_profile_name(t): self.token_dice_count.get(t, 0) for t in display_tokens},
             "dice_themes": {self.get_profile_name(t): self.token_dice_theme.get(t, "default") for t in display_tokens},
+            "profile_images": profile_images,
+            "player_last_bids": player_last_bids,
             "your_dice": your_dice,
             "current_turn": current_profile,
             "current_bid": None if self.current_bid is None else {

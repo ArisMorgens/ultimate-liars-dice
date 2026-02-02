@@ -21,6 +21,23 @@ body {
   border-radius: 999px;
   background: #f2f2f2;
   border: 1px solid #ddd;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.profile-img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #ddd;
+}
+
+.player-pill .dice-row {
+  margin-top: 4px;
+  justify-content: center;
 }
 
 .player-pill.current {

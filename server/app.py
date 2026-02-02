@@ -98,6 +98,18 @@ def check_start_countdown():
 def index():
     return render_template("index.html")
 
+@app.route("/profile_image/<profile_name>")
+def profile_image(profile_name):
+    """Serve profile images"""
+    from flask import send_file
+    # Check in standard profiles and guest profiles
+    all_profiles = game.profile_manager.standard_profiles + game.profile_manager.guest_profiles
+    for p in all_profiles:
+        if p.name == profile_name and p.image and os.path.exists(p.image):
+            return send_file(p.image, mimetype='image/png')
+    # Return 404 if not found
+    return "Profile image not found", 404
+
 
 # ----------------- Socket Events -----------------
 @socketio.on("request_profiles")
@@ -350,6 +362,7 @@ def on_roll():
     emit_state_to_all()
 
     if game.all_active_rolled():
+        game.token_last_bid = {}
         game.phase = "bidding"
         current_profile = game.token_to_profile.get(game.get_current_player(), None)
         socketio.emit("turn_update", {"current_turn": current_profile}, namespace="/")

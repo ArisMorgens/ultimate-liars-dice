@@ -371,11 +371,75 @@ function renderPlayers(players, currentPlayerProfile, allDice = {}, lossMap = {}
     const status = playerStatuses[name] ? playerStatuses[name] : "";
     const label = isYou ? "You" : name;
     
+    // Add profile image if available
+    const profileImage = lastState && lastState.profile_images && lastState.profile_images[name];
+    if (profileImage) {
+      const img = document.createElement("img");
+      img.src = profileImage;
+      img.className = "profile-img";
+      img.alt = name;
+      pill.appendChild(img);
+    }
+    
+    // Add label
+    const labelSpan = document.createElement("span");
+    labelSpan.className = "player-label";
+    labelSpan.textContent = label + status;
+    pill.appendChild(labelSpan);
+    
+    // Add last bid (reserve space even when empty)
+    const bidDiv = document.createElement("div");
+    bidDiv.className = "player-last-bid";
+    const lastBid = lastState && lastState.player_last_bids && lastState.player_last_bids[name];
+    if (lastBid) {
+      const labelSpan = document.createElement("span");
+      labelSpan.className = "player-last-bid-label";
+      labelSpan.textContent = "Last bid:";
+
+      const countSpan = document.createElement("span");
+      countSpan.className = "player-last-bid-count";
+      countSpan.textContent = `${lastBid.count} x`;
+
+      const theme = (lastState && lastState.dice_themes && lastState.dice_themes[name]) || diceTheme;
+      const valueImg = document.createElement("img");
+      valueImg.className = "player-last-bid-dice";
+      valueImg.alt = `${lastBid.value}`;
+      valueImg.src = diceImageSrc(lastBid.value, theme);
+
+      bidDiv.appendChild(labelSpan);
+      bidDiv.appendChild(countSpan);
+      bidDiv.appendChild(valueImg);
+    } else {
+      bidDiv.classList.add("is-empty");
+      bidDiv.innerHTML = "&nbsp;";
+    }
+    pill.appendChild(bidDiv);
+    
     // Show dice for all players if provided (during challenge resolution)
     const diceStr = allDice[name] ? formatDice(allDice[name], lossMap[name], themeMap[name]) : "";
-    const diceDisplay = diceStr ? `<div class="dice-row">${diceStr}</div>` : "";
+    if (diceStr) {
+      const diceRow = document.createElement("div");
+      diceRow.className = "dice-row";
+      diceRow.innerHTML = diceStr;
+      pill.appendChild(diceRow);
+    } else {
+      // Show ? dice equal to player's current dice count
+      const diceCount = lastState && lastState.dice_counts && lastState.dice_counts[name] ? lastState.dice_counts[name] : 0;
+      if (diceCount > 0) {
+        const diceRow = document.createElement("div");
+        diceRow.className = "dice-row";
+        const theme = (lastState && lastState.dice_themes && lastState.dice_themes[name]) || diceTheme;
+        for (let i = 0; i < diceCount; i++) {
+          const img = document.createElement("img");
+          img.className = "dice-img";
+          img.alt = "?";
+          img.src = `/static/assets/dice/${theme}/%3F.png`;
+          diceRow.appendChild(img);
+        }
+        pill.appendChild(diceRow);
+      }
+    }
     
-    pill.innerHTML = `<span class="player-label">${label}${status}</span>${diceDisplay}`;
     tableTop.appendChild(pill);
   });
 

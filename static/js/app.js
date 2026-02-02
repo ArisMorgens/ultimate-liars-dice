@@ -6,6 +6,9 @@ let playerStatuses = {};
 let selectedBidCount = null;
 let selectedBidValue = null;
 let selectedBidIsStar = false;
+let showingRevealedDice = false;
+let revealedDice = {};
+let revealedLosses = {};
 
 // Generate or retrieve persistent player token
 function initializePlayerToken() {
@@ -124,6 +127,9 @@ function renderState(data) {
   if (!data) return;
 
   lastState = data;
+  
+  console.log("renderState called with data:", data);
+  console.log("profile_images in data:", data.profile_images);
 
   updateTurnDisplay(data.current_turn);
   
@@ -163,7 +169,7 @@ function renderState(data) {
 
   // Display all players (active and eliminated) so eliminated players can see the game
   const displayPlayers = data.all_players || data.players;
-  renderPlayers(displayPlayers, data.current_turn);
+  renderPlayers(displayPlayers, data.current_turn, {}, {}, {}, data);
   renderBiddingBoard(data);
 }
 
@@ -266,13 +272,19 @@ function buildBiddingSequence(useWild, maxDice) {
   return sequence;
 }
 
-function renderPlayers(players, currentPlayerProfile) {
+function renderPlayers(players, currentPlayerProfile, allDice = {}, lossMap = {}, themeMap = {}, stateData = null) {
   const tableTop = document.getElementById("table_top");
   tableTop.innerHTML = "";
 
   if (!players || players.length === 0) {
     return;
   }
+
+  const dataToUse = stateData || lastState;
+  
+  console.log("renderPlayers called");
+  console.log("dataToUse:", dataToUse);
+  console.log("profile_images:", dataToUse ? dataToUse.profile_images : "no data");
 
   players.forEach((name) => {
     const pill = document.createElement("div");
@@ -286,12 +298,48 @@ function renderPlayers(players, currentPlayerProfile) {
     }
     const status = playerStatuses[name] ? playerStatuses[name] : "";
     const label = isYou ? "You" : name;
-    pill.textContent = label + status;
+    
+    // Add profile image if available
+    const profileImage = dataToUse && dataToUse.profile_images && dataToUse.profile_images[name];
+    console.log(`Profile image for ${name}:`, profileImage);
+    if (profileImage) {
+      const img = document.createElement("img");
+      img.src = profileImage;
+      img.className = "profile-img";
+      img.alt = name;
+      pill.appendChild(img);
+    }
+    
+    const labelSpan = document.createElement("span");
+    labelSpan.className = "player-label";
+    labelSpan.textContent = label + status;
+    pill.appendChild(labelSpan);
+    
+    // Show dice for all players if provided (during challenge resolution)
+    const diceStr = allDice[name] ? formatDice(allDice[name], lossMap[name], themeMap[name]) : "";
+    if (diceStr) {
+      const diceRow = document.createElement("div");
+      diceRow.className = "dice-row";
+      diceRow.innerHTML = diceStr;
+      pill.appendChild(diceRow);
+    }
+    
     tableTop.appendChild(pill);
   });
 
   const youCard = document.getElementById("you_card");
-  youCard.textContent = profile ? `You: ${profile}` : "You";
+  // Show only the current player's own dice (after they've rolled or during challenge)
+  const hasRolled = dataToUse && dataToUse.has_rolled;
+  const hasDiceToShow = (dataToUse && dataToUse.your_dice && dataToUse.your_dice.length > 0) || Object.keys(allDice).length > 0;
+  
+  if (profile && hasDiceToShow && (hasRolled || Object.keys(allDice).length > 0)) {
+    // Prefer allDice if provided (during challenge resolution), otherwise use dataToUse
+    const yourTheme = themeMap[profile] || (dataToUse && dataToUse.dice_themes ? dataToUse.dice_themes[profile] : undefined) || diceTheme;
+    const yourDiceDisplay = allDice[profile] ? formatDice(allDice[profile], lossMap[profile], yourTheme) : (dataToUse && dataToUse.your_dice ? formatDice(dataToUse.your_dice, 0, yourTheme) : "");
+    youCard.innerHTML = `<div>You: ${profile}</div><div class="dice-row">${yourDiceDisplay}</div>`;
+  } else {
+    youCard.textContent = profile ? `You: ${profile}` : "You";
+  }
 }
 
 // State updates
@@ -386,7 +434,8 @@ socket.on("player_states", (data) => {
     playerStatuses[p.name] = hideStatus ? "" : (p.status || "");
   });
   if (lastState) {
-    renderPlayers(lastState.players, lastState.current_turn);
+    const displayPlayers = lastState.all_players || lastState.players;
+    renderPlayers(displayPlayers, lastState.current_turn, {}, {}, {}, lastState);
   }
 });
 
@@ -423,6 +472,31 @@ socket.on("round_result", (data) => {
   const eliminatedText = eliminatedNames.length ? ` ${eliminatedNames.join(", ")} ${eliminatedNames.length === 1 ? "is" : "are"} eliminated.` : "";
   const message = `${challengerText} challenged ${bidderText}. Bid was ${data.bid.count} x ${bidValue}. Actual: ${data.actual}. ${lossMessage}`;
   document.getElementById("log").textContent = message + eliminatedText;
+  
+  // Show all revealed dice during challenge resolution
+  if (data.all_dice && lastState) {
+    showingRevealedDice = true;
+    // Store revealed dice globally so they persist through state updates
+    revealedDice = { ...data.all_dice };
+    revealedLosses = { ...(data.losses || {}) };
+    const displayPlayers = (lastState && lastState.all_players) ? lastState.all_players : lastState.players;
+    const themeMap = data.dice_themes || (lastState && lastState.dice_themes) || {};
+    renderPlayers(displayPlayers, lastState.current_turn, data.all_dice, revealedLosses, themeMap, lastState);
+    
+    // Re-render the bidding board to keep it visible during challenge
+    renderBiddingBoard(lastState);
+    
+    // Also update youCard with revealed dice
+    const youCard = document.getElementById("you_card");
+    if (profile && data.all_dice[profile]) {
+      const highlightCount = revealedLosses[profile] || 0;
+      const themeMap = data.dice_themes || (lastState && lastState.dice_themes) || {};
+      const yourTheme = themeMap[profile] || diceTheme;
+      youCard.innerHTML = `<div>You: ${profile}</div><div class="dice-row">${formatDice(data.all_dice[profile], highlightCount, yourTheme)}</div>`;
+    }
+    
+    // Dice will stay visible until players roll in the next phase
+  }
 });
 
 socket.on("game_over", (data) => {
