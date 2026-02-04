@@ -6,6 +6,8 @@ let playerStatuses = {};
 let selectedBidCount = null;
 let selectedBidValue = null;
 let selectedBidIsStar = false;
+let activePickerKey = null;
+let hasLocalSelection = false;
 let rematchModal = null;
 let rematchYesButton = null;
 let showingRevealedDice = false;  // Track if we're showing revealed dice during challenge
@@ -37,6 +39,23 @@ rematchYesButton.addEventListener("click", () => {
   socket.emit("rematch_accept");
   rematchYesButton.disabled = true;
   rematchYesButton.textContent = "Waiting...";
+});
+
+document.addEventListener("click", (event) => {
+  if (!lastState || !lastState.started || lastState.phase !== "bidding") {
+    return;
+  }
+  const target = event.target;
+  if (!(target instanceof Element)) {
+    return;
+  }
+  const bidCell = target.closest(".bid-cell");
+  if (!bidCell) {
+    if (activePickerKey !== null) {
+      activePickerKey = null;
+      renderBiddingBoard(lastState);
+    }
+  }
 });
 
 const diceThemeSelect = document.getElementById("dice_theme");
@@ -184,10 +203,16 @@ function renderState(data) {
     selectedBidCount = data.current_bid.count;
     selectedBidValue = data.current_bid.value;
     selectedBidIsStar = data.current_bid.value === 6;
+    activePickerKey = null;
   } else {
     selectedBidCount = null;
     selectedBidValue = null;
     selectedBidIsStar = false;
+    activePickerKey = null;
+  }
+
+  if (data.phase !== "bidding" || (data.current_bid && data.current_bid.bidder === profile)) {
+    hasLocalSelection = false;
   }
 
   lastState = data;
@@ -233,18 +258,19 @@ function renderState(data) {
 function renderBiddingBoard(data) {
   const board = document.getElementById("bidding_board");
   const valuePicker = document.getElementById("value_picker");
+  const state = data || lastState;
   
   board.innerHTML = "";
   valuePicker.innerHTML = "";
 
   // Show board during both roll and bidding phases (after game has started)
-  if (!data || (data.phase !== "bidding" && data.phase !== "roll" && !showingRevealedDice)) {
+  if (!state || (state.phase !== "bidding" && state.phase !== "roll" && !showingRevealedDice)) {
     return;
   }
 
   // Check if it's the current player's turn and we're in bidding phase
-  const isYourTurn = data.current_turn && profile && data.current_turn === profile;
-  const canInteract = isYourTurn && data.phase === "bidding" && !showingRevealedDice;
+  const isYourTurn = state.current_turn && profile && state.current_turn === profile;
+  const canInteract = isYourTurn && state.phase === "bidding" && !showingRevealedDice;
   
   // Disable the board if it's not the current player's turn, not bidding phase, or showing revealed dice
   if (!canInteract) {
@@ -255,20 +281,54 @@ function renderBiddingBoard(data) {
     board.style.pointerEvents = "auto";
   }
 
-  const maxDice = Object.values(data.dice_counts || {}).reduce((acc, v) => acc + v, 0);
+  const maxDice = Object.values(state.dice_counts || {}).reduce((acc, v) => acc + v, 0);
   // Always build sequence for 20 dice to keep board shape consistent
-  const sequence = buildBiddingSequence(data.joker_star, 20);
+  const sequence = buildBiddingSequence(state.joker_star, 20);
+  const maxValue = state.joker_star ? 5 : 6;
 
   sequence.forEach((entry) => {
     const cell = document.createElement("div");
     cell.className = "bid-cell";
     cell.dataset.count = entry.count;
     cell.dataset.isStar = entry.isStar ? "1" : "0";
-    cell.textContent = entry.isStar ? `${entry.count}★` : `${entry.count}`;
+    const countLabel = document.createElement("div");
+    countLabel.className = "bid-count";
+    countLabel.textContent = entry.isStar ? `${entry.count}★` : `${entry.count}`;
+    cell.appendChild(countLabel);
 
-    const isCurrentBid = data.current_bid
-      && data.current_bid.count === entry.count
-      && (data.current_bid.value === 6) === entry.isStar;
+    const diceSlot = document.createElement("div");
+    diceSlot.className = "bid-dice-slot";
+    
+    const isCurrentBid = state.current_bid
+      && state.current_bid.count === entry.count
+      && (state.current_bid.value === 6) === entry.isStar;
+
+    const isSelectedBid = selectedBidCount === entry.count && selectedBidIsStar === entry.isStar;
+
+    if (isSelectedBid || isCurrentBid) {
+      const diceImg = document.createElement("img");
+      diceImg.className = "bid-dice-img";
+      const currentBidValue = state.current_bid ? state.current_bid.value : null;
+      let valueToShow;
+      if (isSelectedBid && selectedBidValue) {
+        valueToShow = entry.isStar ? 6 : selectedBidValue;
+      } else if (isCurrentBid) {
+        valueToShow = currentBidValue;
+      }
+      if (valueToShow) {
+        diceImg.src = diceImageSrc(valueToShow);
+        diceImg.alt = entry.isStar ? "★" : `${valueToShow}`;
+        if (isCurrentBid && hasLocalSelection && state.current_bid) {
+          const isSameBoxSelection = selectedBidCount === state.current_bid.count
+            && selectedBidIsStar === (state.current_bid.value === 6);
+          if (!isSameBoxSelection) {
+            diceImg.classList.add("faded-dice");
+          }
+        }
+        diceSlot.appendChild(diceImg);
+      }
+    }
+    cell.appendChild(diceSlot);
 
     if (isCurrentBid) {
       cell.classList.add("current-bid");
@@ -278,26 +338,119 @@ function renderBiddingBoard(data) {
       cell.classList.add("selected");
     }
     
-    // Grey out bids that are impossible (count > available dice)
-    const isImpossible = entry.count > maxDice;
-    if (isImpossible) {
+    // Determine if this bid box should be disabled
+    let isInvalidBid = false;
+    
+    if (entry.count > maxDice) {
+      isInvalidBid = true;
+    } else if (state.current_bid) {
+      const currentBidIndex = sequence.findIndex(s => 
+        s.count === state.current_bid.count && s.isStar === (state.current_bid.value === 6)
+      );
+      const entryIndex = sequence.findIndex(s => 
+        s.count === entry.count && s.isStar === entry.isStar
+      );
+      
+      if (state.bidding_mode === "increase_count_only") {
+        // In increase_count_only mode, enforce sequence order
+        if (entryIndex < currentBidIndex) {
+          isInvalidBid = true;
+        } else if (entryIndex === currentBidIndex) {
+          // Same box: allow if it's a star (show as current) or if it's a normal dice box (increase value via picker)
+          isInvalidBid = false;
+        }
+      } else {
+        // In standard mode, enforce sequence order but allow current bid box
+        if (entryIndex < currentBidIndex) {
+          isInvalidBid = true;
+        } else if (entryIndex === currentBidIndex) {
+          // Same box as current bid: always show it (don't grey out)
+          isInvalidBid = false;
+        }
+      }
+    }
+    
+    if (isInvalidBid) {
       cell.classList.add("disabled");
       cell.style.opacity = "0.3";
       cell.style.pointerEvents = "none";
     }
 
     cell.addEventListener("click", () => {
-      if (!isImpossible && canInteract) {
+      if (!isInvalidBid && canInteract) {
+        const key = `${entry.count}-${entry.isStar ? "1" : "0"}`;
         selectedBidCount = entry.count;
         selectedBidIsStar = entry.isStar;
         if (entry.isStar) {
           selectedBidValue = 6;
-        } else if (!selectedBidValue || selectedBidValue === 6) {
-          selectedBidValue = 1;
+        } else {
+          selectedBidValue = null;
         }
-        renderBiddingBoard(data);
+        activePickerKey = activePickerKey === key ? null : key;
+        hasLocalSelection = true;
+        renderBiddingBoard(state);
       }
     });
+
+    const entryKey = `${entry.count}-${entry.isStar ? "1" : "0"}`;
+    if (activePickerKey === entryKey && !entry.isStar && canInteract) {
+      const picker = document.createElement("div");
+      picker.className = "dice-picker";
+
+      for (let v = 1; v <= maxValue; v += 1) {
+        // Determine if this dice choice should be disabled
+        let isDiceChoiceDisabled = false;
+        
+        if (state.current_bid && state.current_bid.count === entry.count && !state.current_bid.isStar) {
+          if (state.bidding_mode === "increase_count_only") {
+            // In increase_count_only mode, disable all dice on the same count as current bid
+            isDiceChoiceDisabled = true;
+          } else {
+            // In standard mode, disable dice values <= current bid value on same count
+            if (v <= state.current_bid.value) {
+              isDiceChoiceDisabled = true;
+            }
+          }
+        }
+        
+        const choice = document.createElement("button");
+        choice.type = "button";
+        choice.className = "dice-choice";
+        if (selectedBidValue === v) {
+          choice.classList.add("selected");
+        }
+        
+        if (isDiceChoiceDisabled) {
+          choice.classList.add("disabled");
+          choice.style.opacity = "0.3";
+          choice.style.pointerEvents = "none";
+        }
+
+        const img = document.createElement("img");
+        img.className = "dice-choice-img";
+        img.src = diceImageSrc(v);
+        img.alt = `${v}`;
+        choice.appendChild(img);
+
+        const label = document.createElement("div");
+        label.className = "dice-choice-label";
+        label.textContent = `${v}`;
+        choice.appendChild(label);
+
+        choice.addEventListener("click", (event) => {
+          if (!isDiceChoiceDisabled) {
+            event.stopPropagation();
+            selectedBidValue = v;
+            activePickerKey = null;
+            hasLocalSelection = true;
+            renderBiddingBoard(state);
+          }
+        });
+        picker.appendChild(choice);
+      }
+
+      cell.appendChild(picker);
+    }
 
     board.appendChild(cell);
   });
@@ -307,26 +460,7 @@ function renderBiddingBoard(data) {
   }
 
   if (selectedBidIsStar) {
-    const pill = document.createElement("div");
-    pill.className = "value-pill selected";
-    pill.textContent = "★";
-    valuePicker.appendChild(pill);
     return;
-  }
-
-  const maxValue = data.joker_star ? 5 : 6;
-  for (let v = 1; v <= maxValue; v += 1) {
-    const pill = document.createElement("div");
-    pill.className = "value-pill";
-    if (selectedBidValue === v) {
-      pill.classList.add("selected");
-    }
-    pill.textContent = v;
-    pill.addEventListener("click", () => {
-      selectedBidValue = v;
-      renderBiddingBoard(data);
-    });
-    valuePicker.appendChild(pill);
   }
 }
 
@@ -358,6 +492,11 @@ function buildBiddingSequence(useWild, maxDice) {
       sequence.push({ count: groupNum, isStar: true });
     }
     groupNum += 1;
+  }
+
+  // Remove the last star entry if it exists
+  if (sequence.length > 0 && sequence[sequence.length - 1].isStar) {
+    sequence.pop();
   }
 
   return sequence;
