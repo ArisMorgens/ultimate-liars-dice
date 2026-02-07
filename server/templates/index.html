@@ -2,7 +2,9 @@
 <html>
 <head>
   <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
-  <link rel="stylesheet" href="/static/css/styles.css" />
+  <link rel="stylesheet" href="/static/css/base.css" />
+  <link rel="stylesheet" href="/static/css/game.css" />
+  <link rel="stylesheet" href="/static/css/lobby.css" />
 </head>
 <body>
 
@@ -51,12 +53,12 @@
   <div id="bid_section" style="margin: 20px 0;">
     <div id="bidding_board" style="margin-top: 12px;"></div>
     <div id="value_picker" style="margin-top: 10px;"></div>
-    <div style="margin-top: 10px;">
-      <span id="wild_note" style="color: gray;"></span>
-    </div>
-    <div style="margin-top: 10px;">
-      <button onclick="makeBid()">Make Bid</button>
-      <button onclick="callLiar()">Call Liar</button>
+    <span id="wild_note" class="visually-hidden"></span>
+    <div class="action-bar">
+      <div class="action-buttons">
+        <button class="action-button primary" onclick="makeBid()">Make Bid</button>
+        <button class="action-button secondary" onclick="callLiar()">Call Liar</button>
+      </div>
     </div>
   </div>
 
@@ -82,8 +84,9 @@
     <button id="rematch_yes">Yes</button>
   </div>
 </div>
-<script src="/static/js/app.js"></script>
-</script>
+<script src="/static/js/shared.js"></script>
+<script src="/static/js/game.js"></script>
+<script src="/static/js/lobby.js"></script>
 
 </body>
 </html>
