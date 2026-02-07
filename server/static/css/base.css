@@ -1,3 +1,7 @@
+html, body {
+  height: 100%;
+}
+
 body {
   font-family: Arial, sans-serif;
   margin: 0;
@@ -5,25 +9,31 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  position: relative;
+  box-sizing: border-box;
+}
+
+#game_info {
+  font-size: 14px;
+  color: #666;
 }
 
 #table_bottom {
-  margin-top: auto;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 16px 0 8px;
+  padding: 12px 0 6px;
   gap: 16px;
 }
 
 .game-message-box {
   width: 100%;
-  max-width: 600px;
-  min-height: 60px;
-  padding: 12px 16px;
-  border: 2px solid #d1d5db;
-  border-radius: 8px;
+  max-width: 740px;
+  min-height: 72px;
+  padding: 8px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
   background: #f9fafb;
   font-family: Arial, sans-serif;
   font-size: 15px;
@@ -34,6 +44,8 @@ body {
   justify-content: center;
   white-space: pre-wrap;
   word-wrap: break-word;
+  box-shadow: 0 6px 12px rgba(15, 23, 42, 0.08);
+  box-sizing: border-box;
 }
 
 .dice-row {

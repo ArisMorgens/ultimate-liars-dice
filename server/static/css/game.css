@@ -3,7 +3,7 @@
   justify-content: center;
   align-items: center;
   gap: 16px;
-  margin: 16px 0 24px;
+  margin: 8px 0 12px;
   flex-wrap: wrap;
 }
 
@@ -218,7 +218,9 @@
 .action-bar {
   position: sticky;
   bottom: 0;
-  margin-top: 16px;
+  margin-top: 12px;
+  margin-left: auto;
+  margin-right: auto;
   padding: 8px 10px;
   background: #f9fafb;
   border: 1px solid #e5e7eb;
@@ -231,6 +233,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
+  max-width: 740px;
 }
 
 body.in-game .action-bar {
