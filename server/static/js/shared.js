@@ -16,6 +16,7 @@
       revealedLosses: {},
       diceTheme: localStorage.getItem("diceTheme") || "default",
       isGameOver: false,
+      diceOrder: [], // Custom order for player's own dice
     },
     helpers: {},
     game: {},
@@ -41,17 +42,18 @@
     return `/static/assets/dice/${theme}/${value}.png`;
   };
 
-  App.helpers.formatDice = function formatDice(dice, highlightCount = 0, themeOverride) {
+  App.helpers.formatDice = function formatDice(dice, highlightCount = 0, themeOverride, enableDrag = false) {
     if (!dice || dice.length === 0) return "-";
     const total = dice.length;
     const highlightFrom = Math.max(0, total - (highlightCount || 0));
     return dice
       .map((value, index) => {
         const highlightClass = index >= highlightFrom ? " loss-highlight" : "";
-        return `<img class="dice-img${highlightClass}" src="${App.helpers.diceImageSrc(
+        const dragAttrs = enableDrag ? `draggable="true" data-dice-index="${index}"` : "";
+        return `<img class="dice-img${highlightClass}" ${dragAttrs} src="${App.helpers.diceImageSrc(
           value,
           themeOverride
-        )}" alt="${value}" />`;
+        )}" alt="${value}" style="${enableDrag ? 'cursor: move;' : ''}" />`;
       })
       .join("");
   };

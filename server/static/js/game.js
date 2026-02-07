@@ -437,6 +437,55 @@
     });
   }
 
+  function setupDiceDragAndDrop() {
+    const yourDiceDisplay = document.getElementById("your_dice_display");
+    if (!yourDiceDisplay) return;
+
+    const diceImages = yourDiceDisplay.querySelectorAll(".dice-img[draggable='true']");
+    let draggedIndex = null;
+
+    diceImages.forEach((img) => {
+      img.addEventListener("dragstart", (e) => {
+        draggedIndex = parseInt(e.target.dataset.diceIndex);
+        e.target.style.opacity = "0.5";
+        e.dataTransfer.effectAllowed = "move";
+      });
+
+      img.addEventListener("dragend", (e) => {
+        e.target.style.opacity = "";
+      });
+
+      img.addEventListener("dragenter", (e) => {
+        if (draggedIndex !== null && parseInt(e.target.dataset.diceIndex) !== draggedIndex) {
+          e.target.classList.add("drag-over");
+        }
+      });
+
+      img.addEventListener("dragleave", (e) => {
+        e.target.classList.remove("drag-over");
+      });
+
+      img.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+      });
+
+      img.addEventListener("drop", (e) => {
+        e.preventDefault();
+        e.target.classList.remove("drag-over");
+        const dropIndex = parseInt(e.target.dataset.diceIndex);
+        if (draggedIndex !== null && draggedIndex !== dropIndex) {
+          // Swap positions in the diceOrder array
+          [state.diceOrder[draggedIndex], state.diceOrder[dropIndex]] = 
+            [state.diceOrder[dropIndex], state.diceOrder[draggedIndex]];
+          
+          // Re-render
+          renderState(state.lastState);
+        }
+      });
+    });
+  }
+
   function renderPlayers(players, currentPlayerProfile, allDice = {}, lossMap = {}, themeMap = {}) {
     const tableTop = document.getElementById("table_top");
     if (!tableTop) {
@@ -540,18 +589,26 @@
       (state.lastState && state.lastState.your_dice && state.lastState.your_dice.length > 0) ||
       Object.keys(allDice).length > 0;
 
-    if (state.profile && hasDiceToShow && (hasRolled || Object.keys(allDice).length > 0)) {
+    if (state.profile && hasDiceToShow && hasRolled) {
       const yourTheme =
         themeMap[state.profile] ||
-        (state.lastState && state.lastState.dice_themes ? state.lastState.dice_themes[state.profile] : undefined) ||
+        (state.lastState && state.lastState.dice_themes && state.lastState.dice_themes[state.profile]) ||
         state.diceTheme;
-      const diceMarkup = allDice[state.profile]
-        ? helpers.formatDice(allDice[state.profile], lossMap[state.profile], yourTheme)
-        : state.lastState && state.lastState.your_dice
-          ? helpers.formatDice(state.lastState.your_dice, 0, yourTheme)
-          : "";
+      
+      let yourDice = allDice[state.profile] || state.lastState.your_dice || [];
+      
+      // Apply custom order if available and lengths match
+      if (state.diceOrder.length === yourDice.length) {
+        yourDice = state.diceOrder.map(idx => yourDice[idx]);
+      } else {
+        // Reset order if dice count changed
+        state.diceOrder = yourDice.map((_, idx) => idx);
+      }
+      
+      const diceMarkup = helpers.formatDice(yourDice, lossMap[state.profile] || 0, yourTheme, true);
       if (yourDiceDisplay) {
         yourDiceDisplay.innerHTML = diceMarkup;
+        setupDiceDragAndDrop();
       }
       if (yourDiceLabel) {
         yourDiceLabel.style.display = "block";

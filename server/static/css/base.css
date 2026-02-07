@@ -60,6 +60,21 @@ body {
   width: 45px;
   height: 45px;
   image-rendering: auto;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dice-img[draggable="true"] {
+  cursor: move;
+}
+
+.dice-img[draggable="true"]:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.dice-img.drag-over {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
 }
 
 .dice-img.loss-highlight {
