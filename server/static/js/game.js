@@ -84,10 +84,6 @@
     };
 
     hideAll();
-    readyButton.disabled = false;
-    rollButton.disabled = false;
-    makeBidButton.disabled = false;
-    callLiarButton.disabled = false;
 
     if (!stateData || !stateData.started) {
       readyButton.classList.remove("is-hidden");
@@ -96,10 +92,6 @@
 
     if (stateData.game_over || state.isGameOver) {
       document.body.classList.add("game-over");
-      readyButton.disabled = true;
-      rollButton.disabled = true;
-      makeBidButton.disabled = true;
-      callLiarButton.disabled = true;
       return;
     }
     document.body.classList.remove("game-over");
@@ -107,7 +99,7 @@
     if (stateData.phase === "roll") {
       rollButton.classList.remove("is-hidden");
       const hasDice = (stateData.dice_counts && stateData.dice_counts[state.profile] > 0) || false;
-      rollButton.disabled = !!(stateData.has_rolled || !hasDice || stateData.game_over);
+      rollButton.disabled = stateData.has_rolled || !hasDice;
       return;
     }
 
@@ -115,17 +107,17 @@
       const isYourTurn =
         stateData.current_turn && state.profile && stateData.current_turn === state.profile;
       const hasCurrentBid = stateData.current_bid !== null;
-      const hasLocalSelection = state.hasLocalSelection || false;
       
-      // Make Bid states:
-      // - OPENING BID: your turn, no bid yet → always active
-      // - RAISING BID: your turn, bid exists, you selected something → active
-      // - WAITING TO SELECT: your turn, bid exists, you haven't selected → inactive
-      // - NOT YOUR TURN: → inactive
-      const canMakeBid = isYourTurn && (!hasCurrentBid || hasLocalSelection);
-      makeBidButton.disabled = !(canMakeBid && !stateData.game_over);
+      // Make Bid: enabled when you have a valid new selection
+      // - Opening bid: need both count and value selected
+      // - Raising bid: need a different selection from current bid
+      const hasValidBid = !!(state.selectedBidCount && state.selectedBidValue);
+      const canMakeBid = isYourTurn && (!hasCurrentBid ? hasValidBid : state.hasLocalSelection);
+      makeBidButton.disabled = !canMakeBid;
       
-      callLiarButton.disabled = !(isYourTurn && hasCurrentBid && !stateData.game_over);
+      // Call Liar: enabled when it's your turn and there's a bid to challenge
+      callLiarButton.disabled = !(isYourTurn && hasCurrentBid);
+      
       makeBidButton.classList.remove("is-hidden");
       callLiarButton.classList.remove("is-hidden");
     }
@@ -206,12 +198,6 @@
         li.textContent = `${name}: ${count}`;
         countsList.appendChild(li);
       });
-    }
-
-    const rollButton = document.getElementById("action_roll");
-    const hasDice = (data.dice_counts && data.dice_counts[state.profile] > 0) || false;
-    if (rollButton) {
-      rollButton.disabled = data.phase !== "roll" || data.has_rolled || data.game_over || !hasDice;
     }
 
     updateActionBar(data);
@@ -361,6 +347,8 @@
       cell.addEventListener("click", () => {
         if (!isInvalidBid && canInteract) {
           const key = `${entry.count}-${entry.isStar ? "1" : "0"}`;
+          const wasActive = state.activePickerKey === key;
+          
           state.selectedBidCount = entry.count;
           state.selectedBidIsStar = entry.isStar;
           if (entry.isStar) {
@@ -368,13 +356,20 @@
           } else {
             state.selectedBidValue = null;
           }
-          state.activePickerKey = state.activePickerKey === key ? null : key;
+          state.activePickerKey = wasActive ? null : key;
           
-          // Only count as a selection if it's different from current bid AND has a complete value
-          const isDifferentFromCurrent = !isCurrentBid;
-          const hasCompleteSelection = entry.isStar || state.selectedBidValue !== null;
-          if (isDifferentFromCurrent && hasCompleteSelection) {
-            state.hasLocalSelection = true;
+          // If we're toggling off (deselecting), clear the local selection
+          if (wasActive) {
+            state.hasLocalSelection = false;
+          } else {
+            // Only count as a selection if it's different from current bid AND has a complete value
+            const isDifferentFromCurrent = !isCurrentBid;
+            const hasCompleteSelection = entry.isStar || state.selectedBidValue !== null;
+            if (isDifferentFromCurrent && hasCompleteSelection) {
+              state.hasLocalSelection = true;
+            } else {
+              state.hasLocalSelection = false;
+            }
           }
           
           renderBiddingBoard(currentState);
