@@ -204,10 +204,11 @@ def join_profile(data):
         # Add to players list
         game.players.append(token)
 
+    # Store dice theme for this player
+    dice_theme = data.get("dice_theme") or "default"
+    game.token_dice_theme[token] = dice_theme
+
     if game.lobby_creator_token is None:
-        dice_theme = data.get("dice_theme") or "default"
-        # Store dice theme for this player
-        game.token_dice_theme[token] = dice_theme
         game.lobby_creator_token = token
 
     # Ensure dice exist for this profile

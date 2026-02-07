@@ -39,7 +39,8 @@
 
   App.helpers.diceImageSrc = function diceImageSrc(value, themeOverride) {
     const theme = themeOverride || App.state.diceTheme || "default";
-    return `/static/assets/dice/${theme}/${value}.png`;
+    const filename = value === 6 ? "star" : value;
+    return `/static/assets/dice/${theme}/${filename}.png`;
   };
 
   App.helpers.formatDice = function formatDice(dice, highlightCount = 0, themeOverride, enableDrag = false) {

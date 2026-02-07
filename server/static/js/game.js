@@ -589,7 +589,7 @@
       (state.lastState && state.lastState.your_dice && state.lastState.your_dice.length > 0) ||
       Object.keys(allDice).length > 0;
 
-    if (state.profile && hasDiceToShow && hasRolled) {
+    if (state.profile && hasDiceToShow && (hasRolled || state.showingRevealedDice)) {
       const yourTheme =
         themeMap[state.profile] ||
         (state.lastState && state.lastState.dice_themes && state.lastState.dice_themes[state.profile]) ||
