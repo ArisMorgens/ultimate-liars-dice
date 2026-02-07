@@ -31,6 +31,7 @@ class GameState:
         self.all_game_players = []  # Track all players who were in the game (for rematch voting)
         self.token_dice_theme = {}  # token -> dice theme
         self.token_last_bid = {}  # token -> (count, value) - track each player's last bid
+        self.bids_made_this_round = set()  # token -> tokens that have bid in current round
 
     def get_available_profiles(self):
         return self.profile_manager.get_available_profiles()
@@ -120,6 +121,7 @@ class GameState:
         self.token_last_bid = {}
         self.phase = "roll"
         self.rolled_tokens = set()
+        self.bids_made_this_round = set()  # Clear bids for new round
         self.all_game_players = list(self.players)  # Save all players for rematch voting
         for token in self.players:
             if token not in self.token_dice_count:
@@ -177,6 +179,7 @@ class GameState:
 
         self.current_bid = (count, value, token)
         self.token_last_bid[token] = (count, value)  # Track this player's last bid
+        self.bids_made_this_round.add(token)  # Track that this player has bid this round
         return True, message
 
     def remove_player(self, token):
@@ -284,6 +287,7 @@ class GameState:
         self.current_bid = None
         self.phase = "roll"
         self.rolled_tokens = set()
+        self.bids_made_this_round = set()  # Clear bids for new round
         self.current_turn = self.get_next_turn_index()
         # Don't clear dice yet - they'll be removed when players roll
 
@@ -361,5 +365,6 @@ class GameState:
             "joker_star": self.settings["joker_star"],
             "gatling": self.settings["gatling"],
             "phase": self.phase,
-            "has_rolled": has_rolled
+            "has_rolled": has_rolled,
+            "has_bid_this_round": token in self.bids_made_this_round
         }

@@ -219,24 +219,41 @@
   position: sticky;
   bottom: 0;
   margin-top: 16px;
-  padding: 12px 10px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(6px);
+  padding: 8px 10px;
+  background: #f9fafb;
   border: 1px solid #e5e7eb;
   border-radius: 14px;
-  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 6px 12px rgba(15, 23, 42, 0.08);
   z-index: 5;
   display: none;
+  min-height: 72px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 body.in-game .action-bar {
   display: block;
 }
 
+body.modal-open .action-bar {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+body.game-over .action-bar {
+  opacity: 0.4;
+  pointer-events: none;
+  filter: grayscale(0.3);
+}
+
 .action-buttons {
   display: flex;
   justify-content: center;
   gap: 12px;
+  width: 100%;
 }
 
 .action-button {
@@ -247,7 +264,13 @@ body.in-game .action-bar {
   border: 2px solid transparent;
   cursor: pointer;
   min-width: 140px;
-  transition: transform 0.05s ease, box-shadow 0.2s ease;
+  transition: all 0.1s cubic-bezier(0.34, 1.56, 0.64, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.action-button.is-hidden {
+  display: none;
 }
 
 .action-button:disabled {
@@ -262,8 +285,14 @@ body.in-game .action-bar {
   box-shadow: 0 8px 16px rgba(37, 99, 235, 0.3);
 }
 
+.action-button.primary:hover:not(:disabled) {
+  background: #1d4ed8;
+  box-shadow: 0 10px 20px rgba(37, 99, 235, 0.4);
+}
+
 .action-button.primary:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: scale(0.95) translateY(2px);
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.4);
 }
 
 .action-button.secondary {
@@ -271,6 +300,17 @@ body.in-game .action-bar {
   color: #1f2937;
   border-color: #cbd5f5;
   box-shadow: 0 6px 12px rgba(148, 163, 184, 0.25);
+}
+
+.action-button.secondary:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #a5b4fc;
+  box-shadow: 0 8px 14px rgba(148, 163, 184, 0.35);
+}
+
+.action-button.secondary:active:not(:disabled) {
+  transform: scale(0.95) translateY(2px);
+  box-shadow: 0 2px 5px rgba(148, 163, 184, 0.25);
 }
 
 @media (max-width: 640px) {

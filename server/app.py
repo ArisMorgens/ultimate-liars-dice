@@ -363,6 +363,7 @@ def on_roll():
 
     if game.all_active_rolled():
         game.token_last_bid = {}
+        game.bids_made_this_round = set()  # Clear bids for new bidding round
         game.phase = "bidding"
         current_profile = game.token_to_profile.get(game.get_current_player(), None)
         socketio.emit("turn_update", {"current_turn": current_profile}, namespace="/")
@@ -443,7 +444,8 @@ def on_call_liar():
             "winner": game.get_profile_name(result["winner"]),
             "eliminated": [game.get_profile_name(t) for t in result.get("eliminated", [])],
             "all_dice": pre_all_dice,
-            "dice_themes": {game.get_profile_name(t): game.token_dice_theme.get(t, "default") for t in tokens_for_dice}
+            "dice_themes": {game.get_profile_name(t): game.token_dice_theme.get(t, "default") for t in tokens_for_dice},
+            "game_over": game.game_over
         }, namespace="/")
 
     if game.game_over:

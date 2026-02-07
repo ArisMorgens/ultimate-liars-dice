@@ -15,6 +15,7 @@
       revealedDice: {},
       revealedLosses: {},
       diceTheme: localStorage.getItem("diceTheme") || "default",
+      isGameOver: false,
     },
     helpers: {},
     game: {},

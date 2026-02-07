@@ -68,33 +68,32 @@
       yourProfile.textContent = state.profile;
     }
 
-    const notReadyButton = document.querySelector("button[onclick='notReady()']");
-    if (notReadyButton) {
-      notReadyButton.style.display = "none";
+    const actionReady = document.getElementById("action_ready");
+    if (actionReady) {
+      actionReady.textContent = "Ready";
+      actionReady.onclick = ready;
+    }
+
+    if (game.updateActionBar) {
+      game.updateActionBar({ started: false });
     }
   }
 
   function ready() {
     socket.emit("ready");
-    const readyButton = document.querySelector("button[onclick='ready()']");
-    if (readyButton) {
-      readyButton.style.display = "none";
-    }
-    const notReadyButton = document.querySelector("button[onclick='notReady()']");
-    if (notReadyButton) {
-      notReadyButton.style.display = "inline-block";
+    const actionReady = document.getElementById("action_ready");
+    if (actionReady) {
+      actionReady.textContent = "Not Ready";
+      actionReady.onclick = notReady;
     }
   }
 
   function notReady() {
     socket.emit("not_ready");
-    const readyButton = document.querySelector("button[onclick='ready()']");
-    if (readyButton) {
-      readyButton.style.display = "inline-block";
-    }
-    const notReadyButton = document.querySelector("button[onclick='notReady()']");
-    if (notReadyButton) {
-      notReadyButton.style.display = "none";
+    const actionReady = document.getElementById("action_ready");
+    if (actionReady) {
+      actionReady.textContent = "Ready";
+      actionReady.onclick = ready;
     }
   }
 
@@ -186,18 +185,23 @@
       game.renderState(data.state);
     }
 
+    if (game.updateActionBar) {
+      game.updateActionBar(data.state || { started: false });
+    }
+
+    const actionReady = document.getElementById("action_ready");
+    if (actionReady && data.state && !data.state.started) {
+      const isReady = data.state && data.state.players && data.state.players.includes(data.profile)
+        ? false
+        : false;
+      actionReady.textContent = isReady ? "Not Ready" : "Ready";
+      actionReady.onclick = isReady ? notReady : ready;
+    }
+
     if (data.state && data.state.started) {
       const modeControls = document.getElementById("mode_controls");
       if (modeControls) {
         modeControls.style.display = "none";
-      }
-      const readyButton = document.querySelector("button[onclick='ready()']");
-      if (readyButton) {
-        readyButton.style.display = "none";
-      }
-      const notReadyButton = document.querySelector("button[onclick='notReady()']");
-      if (notReadyButton) {
-        notReadyButton.style.display = "none";
       }
       const selectedMode = document.getElementById("selected_mode");
       if (selectedMode) {
@@ -237,6 +241,16 @@
       gameUi.style.display = "none";
     }
     document.body.classList.remove("in-game");
+
+    const actionReady = document.getElementById("action_ready");
+    if (actionReady) {
+      actionReady.textContent = "Ready";
+      actionReady.onclick = ready;
+    }
+
+    if (game.updateActionBar) {
+      game.updateActionBar({ started: false });
+    }
   });
 
   socket.on("player_states", (data) => {
@@ -248,6 +262,44 @@
     if (state.lastState && game.renderPlayers) {
       const displayPlayers = state.lastState.all_players || state.lastState.players;
       game.renderPlayers(displayPlayers, state.lastState.current_turn);
+    }
+
+    if (state.profile) {
+      const me = data.players.find((p) => p.name === state.profile);
+      if (me) {
+        const actionReady = document.getElementById("action_ready");
+        if (actionReady && !state.lastState?.started) {
+          const isReady = !!me.ready;
+          actionReady.textContent = isReady ? "Not Ready" : "Ready";
+          actionReady.onclick = isReady ? notReady : ready;
+        }
+      }
+    }
+  });
+
+  socket.on("rematch_reset", (data) => {
+    state.lastState = {
+      ...(state.lastState || {}),
+      started: false,
+      phase: "lobby",
+    };
+
+    state.playerStatuses = {};
+    if (data.players) {
+      data.players.forEach((p) => {
+        state.playerStatuses[p.name] = p.status || "";
+      });
+    }
+
+    if (game.renderPlayers && state.lastState) {
+      const displayPlayers = state.lastState.all_players || state.lastState.players || [];
+      game.renderPlayers(displayPlayers, state.lastState.current_turn);
+    }
+
+    const actionReady = document.getElementById("action_ready");
+    if (actionReady) {
+      actionReady.textContent = "Ready";
+      actionReady.onclick = ready;
     }
   });
 

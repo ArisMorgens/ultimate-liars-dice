@@ -29,9 +29,7 @@
     <h3>You are: <span id="your_profile">-</span></h3>
   </div>
 
-  <button onclick="roll()">Roll Dice</button>
-  <button onclick="ready()">Ready</button>
-  <button onclick="notReady()">Not Ready</button>
+
 
   <div id="mode_controls">
     <label for="mode">Select Bidding Mode:</label>
@@ -56,8 +54,10 @@
     <span id="wild_note" class="visually-hidden"></span>
     <div class="action-bar">
       <div class="action-buttons">
-        <button class="action-button primary" onclick="makeBid()">Make Bid</button>
-        <button class="action-button secondary" onclick="callLiar()">Call Liar</button>
+        <button id="action_ready" class="action-button primary" onclick="ready()">Ready</button>
+        <button id="action_roll" class="action-button primary" onclick="roll()">Roll Dice</button>
+        <button id="action_make_bid" class="action-button primary" onclick="makeBid()">Make Bid</button>
+        <button id="action_call_liar" class="action-button secondary" onclick="callLiar()">Call Liar</button>
       </div>
     </div>
   </div>

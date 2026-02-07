@@ -46,15 +46,6 @@
     if (modeControls) {
       modeControls.style.display = "none";
     }
-    const readyButton = document.querySelector("button[onclick='ready()']");
-    if (readyButton) {
-      readyButton.style.display = "none";
-    }
-    const notReadyButton = document.querySelector("button[onclick='notReady()']");
-    if (notReadyButton) {
-      notReadyButton.style.display = "none";
-    }
-
     state.playerStatuses = {};
 
     const turnEl = document.getElementById("turn");
@@ -71,7 +62,74 @@
     if (selectedGatling) {
       selectedGatling.textContent = data.gatling ? "On" : "Off";
     }
+
+    updateActionBar({ started: true, phase: "roll", game_over: false });
   });
+
+  function updateActionBar(stateData) {
+    const readyButton = document.getElementById("action_ready");
+    const rollButton = document.getElementById("action_roll");
+    const makeBidButton = document.getElementById("action_make_bid");
+    const callLiarButton = document.getElementById("action_call_liar");
+
+    if (!readyButton || !rollButton || !makeBidButton || !callLiarButton) {
+      return;
+    }
+
+    const hideAll = () => {
+      readyButton.classList.add("is-hidden");
+      rollButton.classList.add("is-hidden");
+      makeBidButton.classList.add("is-hidden");
+      callLiarButton.classList.add("is-hidden");
+    };
+
+    hideAll();
+    readyButton.disabled = false;
+    rollButton.disabled = false;
+    makeBidButton.disabled = false;
+    callLiarButton.disabled = false;
+
+    if (!stateData || !stateData.started) {
+      readyButton.classList.remove("is-hidden");
+      return;
+    }
+
+    if (stateData.game_over || state.isGameOver) {
+      document.body.classList.add("game-over");
+      readyButton.disabled = true;
+      rollButton.disabled = true;
+      makeBidButton.disabled = true;
+      callLiarButton.disabled = true;
+      return;
+    }
+    document.body.classList.remove("game-over");
+
+    if (stateData.phase === "roll") {
+      rollButton.classList.remove("is-hidden");
+      const hasDice = (stateData.dice_counts && stateData.dice_counts[state.profile] > 0) || false;
+      rollButton.disabled = !!(stateData.has_rolled || !hasDice || stateData.game_over);
+      return;
+    }
+
+    if (stateData.phase === "bidding") {
+      const isYourTurn =
+        stateData.current_turn && state.profile && stateData.current_turn === state.profile;
+      const hasCurrentBid = stateData.current_bid !== null;
+      const hasLocalSelection = state.hasLocalSelection || false;
+      
+      // Make Bid states:
+      // - OPENING BID: your turn, no bid yet → always active
+      // - RAISING BID: your turn, bid exists, you selected something → active
+      // - WAITING TO SELECT: your turn, bid exists, you haven't selected → inactive
+      // - NOT YOUR TURN: → inactive
+      const canMakeBid = isYourTurn && (!hasCurrentBid || hasLocalSelection);
+      makeBidButton.disabled = !(canMakeBid && !stateData.game_over);
+      
+      callLiarButton.disabled = !(isYourTurn && hasCurrentBid && !stateData.game_over);
+      makeBidButton.classList.remove("is-hidden");
+      callLiarButton.classList.remove("is-hidden");
+    }
+  }
 
   function renderState(data) {
     if (!data) return;
@@ -111,7 +169,8 @@
       state.activePickerKey = null;
     }
 
-    if (data.phase !== "bidding" || (data.current_bid && data.current_bid.bidder === state.profile)) {
+    const isYourTurn = data.current_turn && state.profile && data.current_turn === state.profile;
+    if (data.phase !== "bidding" || !isYourTurn) {
       state.hasLocalSelection = false;
     }
 
@@ -149,22 +208,13 @@
       });
     }
 
-    const isYourTurn = data.current_turn && state.profile && data.current_turn === state.profile;
-    const canBid = data.phase === "bidding" && isYourTurn && !data.game_over;
-    const makeBidButton = document.querySelector("button[onclick='makeBid()']");
-    if (makeBidButton) {
-      makeBidButton.disabled = !canBid;
-    }
-    const callLiarButton = document.querySelector("button[onclick='callLiar()']");
-    if (callLiarButton) {
-      callLiarButton.disabled = !canBid;
-    }
-
-    const rollButton = document.querySelector("button[onclick='roll()']");
+    const rollButton = document.getElementById("action_roll");
     const hasDice = (data.dice_counts && data.dice_counts[state.profile] > 0) || false;
     if (rollButton) {
       rollButton.disabled = data.phase !== "roll" || data.has_rolled || data.game_over || !hasDice;
     }
+
+    updateActionBar(data);
 
     if (data.game_over && data.winner && !state.showingRevealedDice) {
       const logEl = document.getElementById("log");
@@ -281,8 +331,9 @@
       if (entry.count > maxDice) {
         isInvalidBid = true;
       } else if (currentState.current_bid) {
+        const currentBidIsStar = currentState.current_bid.value === 6;
         const currentBidIndex = sequence.findIndex(
-          (s) => s.count === currentState.current_bid.count && s.isStar === currentState.current_bid.value === 6
+          (s) => s.count === currentState.current_bid.count && s.isStar === currentBidIsStar
         );
         const entryIndex = sequence.findIndex((s) => s.count === entry.count && s.isStar === entry.isStar);
 
@@ -318,8 +369,16 @@
             state.selectedBidValue = null;
           }
           state.activePickerKey = state.activePickerKey === key ? null : key;
-          state.hasLocalSelection = true;
+          
+          // Only count as a selection if it's different from current bid AND has a complete value
+          const isDifferentFromCurrent = !isCurrentBid;
+          const hasCompleteSelection = entry.isStar || state.selectedBidValue !== null;
+          if (isDifferentFromCurrent && hasCompleteSelection) {
+            state.hasLocalSelection = true;
+          }
+          
           renderBiddingBoard(currentState);
+          updateActionBar(currentState);
         }
       });
 
@@ -370,6 +429,7 @@
               state.activePickerKey = null;
               state.hasLocalSelection = true;
               renderBiddingBoard(currentState);
+              updateActionBar(currentState);
             }
           });
           picker.appendChild(choice);
@@ -512,6 +572,9 @@
   }
 
   function makeBid() {
+    if (state.isGameOver) {
+      return;
+    }
     if (!state.selectedBidCount || !state.selectedBidValue) {
       alert("Select a count and value first.");
       return;
@@ -520,6 +583,9 @@
   }
 
   function callLiar() {
+    if (state.isGameOver) {
+      return;
+    }
     socket.emit("call_liar");
   }
 
@@ -540,6 +606,16 @@
   });
 
   socket.on("round_result", (data) => {
+    if (data.game_over) {
+      state.isGameOver = true;
+      document.body.classList.add("game-over");
+      updateActionBar({
+        started: true,
+        game_over: true,
+        phase: state.lastState ? state.lastState.phase : "bidding",
+        current_turn: state.lastState ? state.lastState.current_turn : null,
+      });
+    }
     const diceImageUrl = helpers.diceImageSrc(data.bid.value);
     const challengerText = helpers.you(data.challenger);
     const bidderText = helpers.you(data.bidder);
@@ -580,13 +656,22 @@
   });
 
   socket.on("game_over", (data) => {
+    state.isGameOver = true;
+    document.body.classList.add("game-over");
     const logEl = document.getElementById("log");
     if (logEl) {
       logEl.textContent = `Game over! Winner: ${data.winner}`;
     }
+    updateActionBar({
+      started: true,
+      game_over: true,
+      phase: state.lastState ? state.lastState.phase : "bidding",
+      current_turn: state.lastState ? state.lastState.current_turn : null,
+    });
     if (rematchModal) {
       rematchModal.style.display = "flex";
     }
+    document.body.classList.add("modal-open");
     if (rematchYesButton) {
       rematchYesButton.disabled = false;
       rematchYesButton.textContent = "Yes";
@@ -594,6 +679,8 @@
   });
 
   socket.on("rematch_reset", (data) => {
+    state.isGameOver = false;
+    document.body.classList.remove("game-over");
     state.showingRevealedDice = false;
     state.revealedDice = {};
     state.revealedLosses = {};
@@ -606,19 +693,11 @@
     if (rematchModal) {
       rematchModal.style.display = "none";
     }
+    document.body.classList.remove("modal-open");
 
     const modeControls = document.getElementById("mode_controls");
     if (modeControls) {
       modeControls.style.display = data.is_creator ? "block" : "none";
-    }
-
-    const readyButton = document.querySelector("button[onclick='ready()']");
-    if (readyButton) {
-      readyButton.style.display = "inline-block";
-    }
-    const notReadyButton = document.querySelector("button[onclick='notReady()']");
-    if (notReadyButton) {
-      notReadyButton.style.display = "none";
     }
 
     const selectedMode = document.getElementById("selected_mode");
@@ -645,11 +724,14 @@
         state.playerStatuses[p.name] = p.status || "";
       });
     }
+
+    updateActionBar({ started: false });
   });
 
   game.renderState = renderState;
   game.renderBiddingBoard = renderBiddingBoard;
   game.renderPlayers = renderPlayers;
+  game.updateActionBar = updateActionBar;
 
   window.makeBid = makeBid;
   window.callLiar = callLiar;
