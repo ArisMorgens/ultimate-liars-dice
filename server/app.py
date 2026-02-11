@@ -1,8 +1,9 @@
-from flask import Flask, render_template, request
+from flask import Flask, render_template, request, Response, send_file
 from flask_socketio import SocketIO, emit
 import random
 import os
 import sys
+import re
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.abspath(os.path.join(BASE_DIR, ".."))
@@ -98,15 +99,44 @@ def check_start_countdown():
 def index():
     return render_template("index.html")
 
+
+def apply_svg_color(svg_content, color):
+    updated, attr_replaced = re.subn(
+        r'fill\s*=\s*"(#[0-9a-fA-F]{3,6}|white|currentColor)"',
+        f'fill="{color}"',
+        svg_content,
+        flags=re.IGNORECASE,
+    )
+    updated, css_replaced = re.subn(
+        r'fill\s*:\s*(#[0-9a-fA-F]{3,6}|white|currentColor)',
+        f'fill:{color}',
+        updated,
+        flags=re.IGNORECASE,
+    )
+    if attr_replaced == 0 and css_replaced == 0:
+        updated = re.sub(
+            r"(</svg>)",
+            f"<style>path,circle,rect,polygon,ellipse{{fill:{color};}}</style>\\1",
+            updated,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+    return updated
+
 @app.route("/profile_image/<profile_name>")
 def profile_image(profile_name):
     """Serve profile images"""
-    from flask import send_file
     # Check in standard profiles and guest profiles
     all_profiles = game.profile_manager.standard_profiles + game.profile_manager.guest_profiles
     for p in all_profiles:
         if p.name == profile_name and p.image and os.path.exists(p.image):
-            return send_file(p.image, mimetype='image/png')
+            if p.image.lower().endswith(".svg"):
+                with open(p.image, "r", encoding="utf-8") as f:
+                    svg_content = f.read()
+                if p.color:
+                    svg_content = apply_svg_color(svg_content, p.color)
+                return Response(svg_content, mimetype="image/svg+xml")
+            return send_file(p.image, mimetype="image/png")
     # Return 404 if not found
     return "Profile image not found", 404
 

@@ -1,10 +1,12 @@
 import os
+import random
 
 class Profile:
-    def __init__(self, name, emoji=None, image=None):
+    def __init__(self, name, emoji=None, image=None, color=None):
         self.name = name
         self.emoji = emoji
         self.image = image
+        self.color = color
         self.sid = None  # assigned player
 
 class ProfileManager:
@@ -13,6 +15,21 @@ class ProfileManager:
         self.standard_profiles = self.load_standard_profiles()
         self.guest_counter = 1
         self.guest_profiles = []
+
+    def pick_guest_color(self):
+        palette = [
+            "#22c55e",  # green
+            "#3b82f6",  # blue
+            "#a855f7",  # purple
+            "#f97316",  # orange
+            "#ef4444",  # red
+            "#14b8a6",  # teal
+            "#f59e0b",  # amber
+            "#e11d48",  # rose
+            "#6366f1",  # indigo
+            "#10b981",  # emerald
+        ]
+        return palette[(self.guest_counter - 1) % len(palette)]
 
     def load_standard_profiles(self):
         profiles = []
@@ -25,8 +42,12 @@ class ProfileManager:
             if os.path.exists(emoji_path):
                 with open(emoji_path, "r", encoding="utf-8") as f:
                     emoji = f.read().strip()
+            svg_path = os.path.join(guest_path, "guest-avatar.svg")
             image_path = os.path.join(guest_path, "profile.png")
-            image = image_path if os.path.exists(image_path) else None
+            if os.path.exists(svg_path):
+                image = svg_path
+            else:
+                image = image_path if os.path.exists(image_path) else None
             profiles.append(Profile(name="Guest", emoji=emoji, image=image))
         
         # Load custom profiles from custom/ folder
@@ -70,6 +91,7 @@ class ProfileManager:
         base_guest = next((p for p in self.standard_profiles if p.name == "Guest"), None)
         emoji = base_guest.emoji if base_guest else "👤"
         image = base_guest.image if base_guest else None
-        p = Profile(name=name, emoji=emoji, image=image)
+        color = self.pick_guest_color()
+        p = Profile(name=name, emoji=emoji, image=image, color=color)
         self.guest_profiles.append(p)
         return p
