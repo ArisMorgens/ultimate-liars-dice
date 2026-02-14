@@ -66,11 +66,15 @@
   </div>
 </div>
 
-<div id="rematch_modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); align-items: center; justify-content: center;">
-  <div style="background: #fff; padding: 20px 24px; border-radius: 12px; min-width: 260px; text-align: center;">
-    <h3>Rematch?</h3>
-    <p>Start a new game with the same players.</p>
-    <button id="rematch_yes">Yes</button>
+<div id="celebration_modal" class="celebration-modal" style="display: none;">
+  <div class="celebration-card">
+    <h3 id="celebration_title">Winner!</h3>
+    <img id="celebration_profile_image" class="celebration-profile-image" alt="Winner profile" />
+    <div class="celebration-frame">
+      <video id="celebration_video" class="celebration-video" playsinline controlslist="nodownload noplaybackrate noremoteplayback" disablepictureinpicture disableremoteplayback></video>
+    </div>
+    <p id="celebration_message">Well played.</p>
+    <button id="celebration_continue" class="action-button primary" style="display: none;">Continue</button>
   </div>
 </div>
 <script src="/static/js/shared.js"></script>

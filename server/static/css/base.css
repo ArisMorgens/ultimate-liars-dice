@@ -93,3 +93,10 @@ body {
   clip: rect(0, 0, 0, 0);
   border: 0;
 }
+
+#celebration_continue {
+    text-align: center; /* Ensure text is centered */
+    display: inline-flex; /* Adjust alignment */
+    justify-content: center; /* Center text horizontally */
+    align-items: center; /* Center text vertically */
+}

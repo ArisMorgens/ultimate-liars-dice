@@ -10,6 +10,8 @@ ROOT_DIR = os.path.abspath(os.path.join(BASE_DIR, ".."))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
+DEFAULT_CELEBRATION_PATH = os.path.join(BASE_DIR, "static", "assets", "celebration", "default.mp4")
+
 from server.game.state import GameState
 
 app = Flask(__name__)
@@ -139,6 +141,29 @@ def profile_image(profile_name):
             return send_file(p.image, mimetype="image/png")
     # Return 404 if not found
     return "Profile image not found", 404
+
+
+@app.route("/profile_celebration/<profile_name>")
+def profile_celebration(profile_name):
+    """Serve profile celebration videos (falls back to default)"""
+    all_profiles = game.profile_manager.standard_profiles + game.profile_manager.guest_profiles
+    for p in all_profiles:
+        if p.name == profile_name and p.celebration and os.path.exists(p.celebration):
+            return send_file(p.celebration, mimetype="video/mp4")
+    if os.path.exists(DEFAULT_CELEBRATION_PATH):
+        return send_file(DEFAULT_CELEBRATION_PATH, mimetype="video/mp4")
+    return "Celebration video not found", 404
+
+
+@app.route("/celebration_videos")
+def list_celebration_videos():
+    """List all celebration videos in the directory."""
+    celebration_dir = os.path.join(BASE_DIR, "static", "assets", "celebration")
+    if not os.path.exists(celebration_dir):
+        return {"videos": []}, 200
+
+    videos = [f for f in os.listdir(celebration_dir) if f.endswith(".mp4")]
+    return {"videos": videos}, 200
 
 
 # ----------------- Socket Events -----------------
@@ -483,7 +508,33 @@ def on_call_liar():
         def emit_game_over():
             socketio.sleep(3)
             emit_state_to_all()
-            socketio.emit("game_over", {"winner": game.get_profile_name(game.winner_token)}, namespace="/")
+            # Pick a random celebration video from the folder
+            celebration_dir = os.path.join(BASE_DIR, "static", "assets", "celebration")
+            videos = [f for f in os.listdir(celebration_dir) if f.endswith(".mp4")]
+            payload = {
+                "winner": game.get_profile_name(game.winner_token)
+            }
+            # Try winner's profile-specific celebration video
+            winner_profile_name = game.get_profile_name(game.winner_token)
+            winner_profile = None
+            all_profiles = game.profile_manager.standard_profiles + game.profile_manager.guest_profiles
+            for p in all_profiles:
+                if p.name == winner_profile_name:
+                    winner_profile = p
+                    break
+            if winner_profile and winner_profile.celebration and os.path.exists(winner_profile.celebration):
+                # Use profile-specific celebration video served via dedicated route
+                payload["celebration_video_url"] = f"/profile_celebration/{winner_profile_name}"
+            elif videos:
+                # Fallback to random video from celebration folder
+                chosen_video = random.choice(videos)
+                payload["celebration_video_url"] = f"/static/assets/celebration/{chosen_video}"
+            # If no videos, do not include celebration_video_url
+            socketio.emit(
+                "game_over",
+                payload,
+                namespace="/"
+            )
 
         socketio.start_background_task(emit_game_over)
     else:

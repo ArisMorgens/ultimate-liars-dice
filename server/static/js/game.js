@@ -720,13 +720,69 @@
       phase: state.lastState ? state.lastState.phase : "bidding",
       current_turn: state.lastState ? state.lastState.current_turn : null,
     });
-    if (rematchModal) {
-      rematchModal.style.display = "flex";
-    }
-    document.body.classList.add("modal-open");
-    if (rematchYesButton) {
-      rematchYesButton.disabled = false;
-      rematchYesButton.textContent = "Yes";
+
+    // Celebration video popup logic
+    const celebrationModal = document.getElementById("celebration_modal");
+    const celebrationTitle = document.getElementById("celebration_title");
+    const celebrationProfileImage = document.getElementById("celebration_profile_image");
+    const celebrationVideo = document.getElementById("celebration_video");
+    const celebrationMessage = document.getElementById("celebration_message");
+    const celebrationContinue = document.getElementById("celebration_continue");
+
+    if (celebrationModal && celebrationTitle && celebrationProfileImage && celebrationVideo && celebrationMessage && celebrationContinue) {
+      // Set winner info
+      celebrationTitle.textContent = `Winner: ${data.winner}`;
+      if (data.winner_profile_image) {
+        celebrationProfileImage.src = data.winner_profile_image;
+        celebrationProfileImage.style.display = "block";
+      } else {
+        celebrationProfileImage.style.display = "none";
+      }
+      celebrationMessage.textContent = data.celebration_message || "Well played.";
+
+      // Set video source if provided
+      if (data.celebration_video_url) {
+        celebrationVideo.src = data.celebration_video_url;
+        celebrationVideo.style.display = "block";
+        celebrationVideo.load();
+        celebrationVideo.play().catch(() => {});
+      } else {
+        celebrationVideo.style.display = "none";
+      }
+
+      celebrationContinue.style.display = "inline-block";
+      celebrationModal.style.display = "flex";
+      document.body.classList.add("modal-open");
+
+      // Continue button always visible and clickable
+      celebrationContinue.onclick = () => {
+        // Stop video playback if playing
+        if (celebrationVideo && !celebrationVideo.paused) {
+          celebrationVideo.pause();
+          celebrationVideo.currentTime = 0;
+        }
+        celebrationModal.style.display = "none";
+        document.body.classList.remove("modal-open");
+        // Mimic rematch-yes button: emit rematch_accept and show waiting
+        socket.emit("rematch_accept");
+        if (rematchYesButton) {
+          rematchYesButton.disabled = true;
+          rematchYesButton.textContent = "Waiting...";
+        }
+        if (rematchModal) {
+          rematchModal.style.display = "flex";
+        }
+      };
+    } else {
+      // Fallback to rematch modal if celebration modal not found
+      if (rematchModal) {
+        rematchModal.style.display = "flex";
+      }
+      document.body.classList.add("modal-open");
+      if (rematchYesButton) {
+        rematchYesButton.disabled = false;
+        rematchYesButton.textContent = "Yes";
+      }
     }
   });
 
