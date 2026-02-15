@@ -102,6 +102,36 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/profile_emotes/<profile_name>")
+def profile_emotes(profile_name):
+    """Return emotes for a given profile (profile-specific or default)."""
+    # Check custom profile folder for emotes.json or index.json
+    custom_dir = os.path.join(BASE_DIR, "profiles", "custom", profile_name)
+    custom_emotes = os.path.join(custom_dir, "emotes.json")
+    custom_index = os.path.join(custom_dir, "index.json")
+    default_path = os.path.join(BASE_DIR, "static", "assets", "emotes", "index.json")
+    emotes = {}
+    try:
+        if os.path.exists(custom_emotes):
+            with open(custom_emotes, "r", encoding="utf-8") as f:
+                import json
+
+                emotes = json.load(f)
+        elif os.path.exists(custom_index):
+            with open(custom_index, "r", encoding="utf-8") as f:
+                import json
+
+                emotes = json.load(f)
+        elif os.path.exists(default_path):
+            with open(default_path, "r", encoding="utf-8") as f:
+                import json
+
+                emotes = json.load(f)
+    except Exception:
+        emotes = {}
+    return emotes, 200
+
+
 def apply_svg_color(svg_content, color):
     updated, attr_replaced = re.subn(
         r'fill\s*=\s*"(#[0-9a-fA-F]{3,6}|white|currentColor)"',
@@ -666,6 +696,54 @@ def on_set_gatling(data):
 
 
 # ----------------- Connect -----------------
+@socketio.on("send_emote")
+def on_send_emote(data):
+    sid = request.sid
+    token = game.sid_to_token.get(sid)
+    if not token:
+        emit("error", {"msg": "Not connected properly"}, room=sid)
+        return
+
+    emote_key = data.get("emote")
+    if not emote_key:
+        emit("error", {"msg": "No emote specified"}, room=sid)
+        return
+
+    profile_name = game.get_profile_name(token)
+
+    # Look for profile-specific emotes (emotes.json or index.json), fallback to default
+    custom_dir = os.path.join(BASE_DIR, "profiles", "custom", profile_name)
+    custom_emotes = os.path.join(custom_dir, "emotes.json")
+    custom_index = os.path.join(custom_dir, "index.json")
+    default_path = os.path.join(BASE_DIR, "static", "assets", "emotes", "index.json")
+    emotes = {}
+    try:
+        import json
+
+        if os.path.exists(custom_emotes):
+            with open(custom_emotes, "r", encoding="utf-8") as f:
+                emotes = json.load(f)
+        elif os.path.exists(custom_index):
+            with open(custom_index, "r", encoding="utf-8") as f:
+                emotes = json.load(f)
+        elif os.path.exists(default_path):
+            with open(default_path, "r", encoding="utf-8") as f:
+                emotes = json.load(f)
+    except Exception:
+        emotes = {}
+
+    if emote_key not in emotes:
+        emit("error", {"msg": "Invalid emote"}, room=sid)
+        return
+
+    payload = {
+        "from": profile_name,
+        "emote": emote_key,
+        "meta": emotes.get(emote_key)
+    }
+
+    socketio.emit("player_emote", payload, namespace="/")
+
 @socketio.on("connect")
 def on_connect():
     sid = request.sid

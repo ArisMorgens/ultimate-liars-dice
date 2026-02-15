@@ -498,6 +498,18 @@
     }
 
     players.forEach((name) => {
+      // Prefetch emotes for each profile (cached in state.profileEmotes)
+      state.profileEmotes = state.profileEmotes || {};
+      if (!state.profileEmotes[name]) {
+        fetch(`/profile_emotes/${encodeURIComponent(name)}?t=${Date.now()}`)
+          .then((res) => (res.ok ? res.json() : {}))
+          .then((j) => {
+            state.profileEmotes[name] = j || {};
+          })
+          .catch(() => {
+            state.profileEmotes[name] = {};
+          });
+      }
       const pill = document.createElement("div");
       pill.className = "player-pill";
       if (name === currentPlayerProfile) {
@@ -512,11 +524,89 @@
 
       const profileImage = state.lastState && state.lastState.profile_images && state.lastState.profile_images[name];
       if (profileImage) {
+        // create a wrapper so clouds can be positioned relative to the image only
+        const wrap = document.createElement("div");
+        wrap.className = "profile-img-wrap";
+        wrap.style.position = "relative";
+        wrap.style.display = "inline-block";
+
         const img = document.createElement("img");
         img.src = profileImage;
         img.className = "profile-img";
         img.alt = name;
-        pill.appendChild(img);
+
+        // Make the player's own profile image clickable to open emote cloud
+        if (isYou) {
+          wrap.style.cursor = "pointer";
+          wrap.addEventListener("click", async (ev) => {
+            ev.stopPropagation();
+            // toggle existing cloud inside wrapper
+            const existing = wrap.querySelector(".emote-cloud");
+            if (existing) {
+              existing.remove();
+              return;
+            }
+
+            // fetch emotes for this profile (falls back to default on server)
+            let emotes = {};
+            try {
+              const res = await fetch(`/profile_emotes/${encodeURIComponent(name)}`);
+              if (res.ok) emotes = await res.json();
+            } catch (e) {
+              emotes = {};
+            }
+
+            // Create a radial cloud of up to 4 emote buttons around the profile image
+            const cloud = document.createElement("div");
+            cloud.className = "emote-cloud radial";
+
+            const entries = Object.entries(emotes || {});
+            const slots = ["pos-tl", "pos-tr", "pos-bl", "pos-br"];
+            if (entries.length === 0) {
+              const msg = document.createElement("div");
+              msg.className = "emote-empty";
+              msg.textContent = "No emotes";
+              cloud.appendChild(msg);
+            } else {
+              entries.slice(0, 4).forEach(([key, meta], idx) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = `emote-btn ${slots[idx]}`;
+                // Tooltip should show the full content; visible button text should show the option key (or emoji/label when meta is object)
+                btn.title = (typeof meta === 'string') ? meta : ((meta && meta.label) || key);
+
+                const content = document.createElement("span");
+                content.className = "emote-content";
+                if (typeof meta === 'string') {
+                  // show the option key to the picker (e.g. "Oops")
+                  content.textContent = key;
+                } else {
+                  // if meta is an object, prefer emoji or label
+                  content.textContent = (meta && meta.emoji) || (meta && meta.label) || key;
+                }
+                btn.appendChild(content);
+
+                btn.addEventListener("click", (e) => {
+                  e.stopPropagation();
+                  socket.emit("send_emote", { emote: key });
+                  cloud.remove();
+                });
+
+                cloud.appendChild(btn);
+              });
+            }
+
+            wrap.appendChild(cloud);
+
+            // Auto-hide the radial cloud after 6s
+            setTimeout(() => {
+              if (cloud && cloud.parentNode) cloud.remove();
+            }, 6000);
+          });
+        }
+
+        wrap.appendChild(img);
+        pill.appendChild(wrap);
       }
 
       const labelSpan = document.createElement("span");
@@ -723,6 +813,60 @@
         const yourTheme = themeMap[state.profile] || state.diceTheme;
         yourDiceDisplay.innerHTML = helpers.formatDice(data.all_dice[state.profile], highlightCount, yourTheme);
       }
+    }
+  });
+
+  // Display emotes sent by players as temporary bubbles
+  socket.on("player_emote", (data) => {
+    try {
+      const from = data.from;
+      const emoteKey = data.emote;
+      const meta = data.meta || {};
+
+      // Find the pill for that player
+      const tableTop = document.getElementById("table_top");
+      if (!tableTop) return;
+      const pills = Array.from(tableTop.querySelectorAll(".player-pill"));
+      const target = pills.find(p => {
+        const label = p.querySelector(".player-label");
+        if (!label) return false;
+        const txt = label.textContent || "";
+        // label is "You" for current user; check data-from against state.profile
+        if (txt === "You") {
+          return state.profile === from;
+        }
+        return txt === from;
+      });
+
+      if (!target) return;
+
+      // create bubble
+      const bubble = document.createElement("div");
+      bubble.className = "emote-bubble";
+      if (typeof meta === 'string') {
+        bubble.textContent = meta;
+      } else {
+        bubble.textContent = (meta && meta.emoji) || (meta && meta.label) || emoteKey;
+      }
+
+      // place bubble near top of pill
+      bubble.style.opacity = "0";
+      target.appendChild(bubble);
+      // trigger animation
+      requestAnimationFrame(() => {
+        bubble.style.opacity = "1";
+        bubble.style.transform = "translateY(-8px)";
+      });
+
+      setTimeout(() => {
+        if (bubble && bubble.parentNode) {
+          bubble.style.opacity = "0";
+          bubble.style.transform = "translateY(-18px)";
+          setTimeout(() => bubble.remove(), 400);
+        }
+      }, 2200);
+    } catch (e) {
+      // ignore
     }
   });
 
