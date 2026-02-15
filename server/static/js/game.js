@@ -763,15 +763,27 @@
         }
         celebrationModal.style.display = "none";
         document.body.classList.remove("modal-open");
-        // Mimic rematch-yes button: emit rematch_accept and show waiting
+        // Emit rematch_accept to backend
         socket.emit("rematch_accept");
-        if (rematchYesButton) {
-          rematchYesButton.disabled = true;
-          rematchYesButton.textContent = "Waiting...";
+        // Pause the video
+        if (celebrationVideo && !celebrationVideo.paused) {
+          celebrationVideo.pause();
+          celebrationVideo.currentTime = 0;
         }
-        if (rematchModal) {
-          rematchModal.style.display = "flex";
-        }
+        // Show waiting message in modal
+        celebrationMessage.textContent = "Waiting for other players to continue...";
+        celebrationMessage.style.fontSize = "18px";
+        celebrationMessage.style.color = "#2563eb";
+        celebrationMessage.style.fontWeight = "bold";
+        celebrationContinue.style.display = "none";
+
+
+        // Show waiting message; we intentionally do not render vote boxes here
+        // (the UI will simply display the "Waiting for other players to continue..." message)
+
+        // Keep modal open and visible
+        celebrationModal.style.display = "flex";
+        document.body.classList.add("modal-open");
       };
     } else {
       // Fallback to rematch modal if celebration modal not found
@@ -787,11 +799,18 @@
   });
 
   socket.on("rematch_reset", (data) => {
+        // Update board to ready/not ready state
+        if (data.state && typeof game.renderState === "function") {
+          game.renderState(data.state);
+        }
     state.isGameOver = false;
     document.body.classList.remove("game-over");
     state.showingRevealedDice = false;
     state.revealedDice = {};
     state.revealedLosses = {};
+
+    // Reset local rematch vote tracker
+    window._localRematchVotes = 0;
 
     if (rematchYesButton) {
       rematchYesButton.disabled = false;
@@ -801,7 +820,26 @@
     if (rematchModal) {
       rematchModal.style.display = "none";
     }
+    // Hide celebration modal and waiting boxes
+    const celebrationModal = document.getElementById("celebration_modal");
+    if (celebrationModal) {
+      celebrationModal.style.display = "none";
+    }
     document.body.classList.remove("modal-open");
+    const oldBoxes = document.getElementById("waiting_boxes_row");
+    if (oldBoxes) oldBoxes.remove();
+
+    // Show ready/not ready state
+    const gameUi = document.getElementById("game_ui");
+    if (gameUi) gameUi.style.display = "block";
+    const profileSelection = document.getElementById("profile_selection");
+    if (profileSelection) profileSelection.style.display = "none";
+    document.body.classList.add("in-game");
+    const actionReady = document.getElementById("action_ready");
+    if (actionReady) {
+      actionReady.textContent = "Ready";
+      actionReady.onclick = window.ready;
+    }
 
     const modeControls = document.getElementById("mode_controls");
     if (modeControls) {
