@@ -522,6 +522,10 @@ def on_call_liar():
                 if p.name == winner_profile_name:
                     winner_profile = p
                     break
+            # Add winner profile image URL if available
+            if winner_profile and winner_profile.image:
+                payload["winner_profile_image"] = f"/profile_image/{winner_profile_name}"
+
             if winner_profile and winner_profile.celebration and os.path.exists(winner_profile.celebration):
                 # Use profile-specific celebration video served via dedicated route
                 payload["celebration_video_url"] = f"/profile_celebration/{winner_profile_name}"

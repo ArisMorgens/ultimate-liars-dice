@@ -761,10 +761,58 @@
 
       // Set video source if provided
       if (data.celebration_video_url) {
-        celebrationVideo.src = data.celebration_video_url;
         celebrationVideo.style.display = "block";
+        // Reduce volume for generic celebration videos (stored under /static/assets/celebration/)
+        try {
+          if (typeof data.celebration_video_url === "string" && data.celebration_video_url.startsWith("/static/assets/celebration/")) {
+            celebrationVideo.volume = 0.5;
+          } else {
+            celebrationVideo.volume = 1.0;
+          }
+        } catch (e) {
+          // Ignore if setting volume is not allowed
+        }
+
+        // Create or show a loading overlay while the video buffers
+        const loadingId = "celebration_video_loading";
+        let loadingOverlay = document.getElementById(loadingId);
+        if (!loadingOverlay) {
+          loadingOverlay = document.createElement("div");
+          loadingOverlay.id = loadingId;
+          loadingOverlay.className = "celebration-video-loading";
+          loadingOverlay.innerHTML = '<div class="spinner" aria-hidden="true"></div><div class="loading-text">Loading video...</div>';
+          celebrationVideo.parentNode.style.position = "relative";
+          celebrationVideo.parentNode.appendChild(loadingOverlay);
+        }
+        loadingOverlay.style.display = "flex";
+
+        // Set source and preload
+        celebrationVideo.preload = "auto";
+        celebrationVideo.src = data.celebration_video_url;
         celebrationVideo.load();
-        celebrationVideo.play().catch(() => {});
+
+        // Handlers
+        const onCanPlay = () => {
+          if (loadingOverlay) loadingOverlay.style.display = "none";
+          celebrationVideo.play().catch(() => {});
+          cleanup();
+        };
+        const onError = () => {
+          if (loadingOverlay) loadingOverlay.style.display = "none";
+          cleanup();
+        };
+        const onWaiting = () => {
+          if (loadingOverlay) loadingOverlay.style.display = "flex";
+        };
+        function cleanup() {
+          celebrationVideo.removeEventListener("canplaythrough", onCanPlay);
+          celebrationVideo.removeEventListener("error", onError);
+          celebrationVideo.removeEventListener("waiting", onWaiting);
+        }
+
+        celebrationVideo.addEventListener("canplaythrough", onCanPlay);
+        celebrationVideo.addEventListener("error", onError);
+        celebrationVideo.addEventListener("waiting", onWaiting);
       } else {
         celebrationVideo.style.display = "none";
       }

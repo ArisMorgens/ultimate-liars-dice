@@ -314,6 +314,33 @@ body.modal-open .action-bar {
   display: block;
 }
 
+/* Loading overlay for celebration video */
+.celebration-video-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(0,0,0,0.45);
+  color: #fff;
+  z-index: 60;
+}
+.celebration-video-loading .loading-text {
+  font-size: 14px;
+  font-weight: 600;
+}
+.celebration-video-loading .spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 4px solid rgba(255,255,255,0.25);
+  border-top-color: #ffffff;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
 body.game-over .action-bar {
   opacity: 0.4;
   pointer-events: none;
