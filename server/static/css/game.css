@@ -31,6 +31,24 @@
 
 .player-label {
   display: block;
+  background: #ffffff;
+  padding: 6px 10px;
+  border-radius: 8px;
+  box-shadow: 0 6px 12px rgba(15, 23, 42, 0.06);
+  font-weight: 600;
+  color: #111827;
+}
+
+.player-status {
+  display: block;
+  font-size: 13px;
+  color: #6b7280;
+  margin-top: 8px;
+  background: #ffffff;
+  padding: 4px 8px;
+  border-radius: 6px;
+  box-shadow: 0 6px 12px rgba(15, 23, 42, 0.04);
+  font-weight: normal;
 }
 
 .player-last-bid {
@@ -85,7 +103,6 @@
 .player-pill.you {
   border-color: #16a34a;
   background: #e6f7ec;
-  font-weight: bold;
 }
 
 .your-dice-container {

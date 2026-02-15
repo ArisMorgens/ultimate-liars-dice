@@ -521,8 +521,27 @@
 
       const labelSpan = document.createElement("span");
       labelSpan.className = "player-label";
-      labelSpan.textContent = label + status;
+      labelSpan.textContent = label;
       pill.appendChild(labelSpan);
+
+      // Render status under the name (e.g., ready / not ready / disconnected)
+      const statusText = (status || "").toString().trim();
+      let cleanStatus = "";
+      if (statusText) {
+        // statusText may be like " (ready)" or "(disconnected)"; strip surrounding parens
+        let s = statusText;
+        if (s.startsWith("(" ) && s.endsWith(")")) {
+          s = s.slice(1, -1).trim();
+        }
+        cleanStatus = s;
+      }
+      const statusEl = document.createElement("div");
+      statusEl.className = "player-status";
+      statusEl.textContent = cleanStatus;
+      if (!cleanStatus) {
+        statusEl.style.display = "none";
+      }
+      pill.appendChild(statusEl);
 
       const bidDiv = document.createElement("div");
       bidDiv.className = "player-last-bid";
