@@ -14,6 +14,11 @@
 <!-- Profile Selection (Upgraded) -->
 <div id="profile_selection">
   <h2>Pick your profile</h2>
+  <div style="margin-bottom: 10px; text-align: center;">
+    <input id="custom_profile_name" type="text" maxlength="18" placeholder="Change displayed name..." autocomplete="off" autocapitalize="off" spellcheck="false" style="padding: 7px 12px; border-radius: 7px; border: 1.5px solid #444; background: #181a20; color: #e5e7eb; font-size: 1em; width: 220px;" />
+    <div id="custom_name_error" style="color: #ef4444; font-size: 0.95em; margin-top: 2px; display: none;"></div>
+    <div style="color: #888; font-size: 0.93em; margin-top: 2px;">(Leave blank to use the default profile name)</div>
+  </div>
   <div id="profile_grid" class="profile-grid"></div>
   <h3 style="margin-top: 18px;">Pick your dice set</h3>
   <div id="dice_set_grid" class="dice-set-grid"></div>

@@ -79,11 +79,19 @@ class ProfileManager:
         return [p for p in self.standard_profiles + self.guest_profiles if p.sid is None]
 
     def assign_profile(self, profile_name, sid):
+        # Check if it's a standard or guest profile
         for p in self.standard_profiles + self.guest_profiles:
             if p.name == profile_name and p.sid is None:
                 p.sid = sid
                 return True
-        return False
+        # If not found, treat as custom: create and assign if not taken
+        if any(p.name == profile_name for p in self.standard_profiles + self.guest_profiles):
+            return False  # Already taken
+        # Create a new custom profile
+        p = Profile(name=profile_name)
+        p.sid = sid
+        self.guest_profiles.append(p)
+        return True
 
     def release_profile(self, sid):
         for p in self.standard_profiles + self.guest_profiles:

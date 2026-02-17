@@ -520,7 +520,7 @@
         pill.classList.add("you");
       }
       const status = state.playerStatuses[name] ? state.playerStatuses[name] : "";
-      const label = isYou ? "You" : name;
+      const label = name;
 
       const profileImage = state.lastState && state.lastState.profile_images && state.lastState.profile_images[name];
       if (profileImage) {

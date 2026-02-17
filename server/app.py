@@ -153,10 +153,11 @@ def apply_svg_color(svg_content, color):
 @app.route("/profile_image/<profile_name>")
 def profile_image(profile_name):
     """Serve profile images"""
-    # Check in standard profiles and guest profiles
+    # If custom_profile_base exists, use it for image lookup
+    base_name = getattr(game, "custom_profile_base", {}).get(profile_name, profile_name)
     all_profiles = game.profile_manager.standard_profiles + game.profile_manager.guest_profiles
     for p in all_profiles:
-        if p.name == profile_name and p.image and os.path.exists(p.image):
+        if p.name == base_name and p.image and os.path.exists(p.image):
             if p.image.lower().endswith(".svg"):
                 with open(p.image, "r", encoding="utf-8") as f:
                     svg_content = f.read()
@@ -245,13 +246,17 @@ def reconnect_with_token(data):
             "ready": is_ready,
             "status": " (" + ", ".join(status) + ")" if status else ""
         })
-    socketio.emit("player_states", {"players": player_states}, namespace="/")
+    # Also send base profile mapping for frontend cross-out logic
+    base_profiles = getattr(game, "custom_profile_base", {})
+    socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
 
 
 @socketio.on("join_profile")
+
 def join_profile(data):
     sid = request.sid
     profile_name = data.get("profile")
+    base_profile = data.get("base_profile") or profile_name
     token = data.get("token")  # persistent client token
 
     if not token:
@@ -259,14 +264,18 @@ def join_profile(data):
         return
 
     # If guest selected, create a new numbered guest profile
-    if profile_name == "Guest":
+    if base_profile == "Guest":
         new_guest = game.create_guest_profile()
-        profile_name = new_guest.name
-    elif profile_name.startswith("Guest"):
-        existing = [p for p in game.profile_manager.guest_profiles if p.name == profile_name]
+        base_profile = new_guest.name
+        if profile_name == "Guest":
+            profile_name = new_guest.name
+    elif base_profile.startswith("Guest"):
+        existing = [p for p in game.profile_manager.guest_profiles if p.name == base_profile]
         if not existing:
             new_guest = game.create_guest_profile()
-            profile_name = new_guest.name
+            base_profile = new_guest.name
+            if profile_name == base_profile:
+                profile_name = new_guest.name
 
     # Check if this token already has a profile (reconnection)
     existing_profile = game.token_to_profile.get(token)
@@ -275,14 +284,17 @@ def join_profile(data):
         game.update_sid(token, sid)
         profile_name = existing_profile
     else:
-        # New connection: assign profile
+        # New connection: assign profile (custom name allowed, but image from base_profile)
         success = game.assign_profile(profile_name, token, sid)
         if not success:
             emit("error", {"msg": "Profile already taken"})
             return
-        
         # Add to players list
         game.players.append(token)
+        # Store base_profile for image lookup
+        if not hasattr(game, "custom_profile_base"):
+            game.custom_profile_base = {}
+        game.custom_profile_base[profile_name] = base_profile
 
     # Store dice theme for this player
     dice_theme = data.get("dice_theme") or "default"
@@ -327,7 +339,8 @@ def join_profile(data):
             "ready": is_ready,
             "status": " (" + ", ".join(status) + ")" if status else ""
         })
-    socketio.emit("player_states", {"players": player_states}, namespace="/")
+    base_profiles = getattr(game, "custom_profile_base", {})
+    socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
 
     # Broadcast available profiles
     socketio.emit("available_profiles", {
@@ -370,7 +383,8 @@ def on_ready():
             "ready": is_ready,
             "status": " (" + ", ".join(status) + ")" if status else ""
         })
-    socketio.emit("player_states", {"players": player_states}, namespace="/")
+    base_profiles = getattr(game, "custom_profile_base", {})
+    socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
     
     check_start_countdown()
 
@@ -406,7 +420,8 @@ def on_not_ready():
             "ready": is_ready,
             "status": " (" + ", ".join(status) + ")" if status else ""
         })
-    socketio.emit("player_states", {"players": player_states}, namespace="/")
+    base_profiles = getattr(game, "custom_profile_base", {})
+    socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
     
     if game.countdown_active:
         game.countdown_active = False
@@ -539,21 +554,23 @@ def on_call_liar():
             payload = {
                 "winner": game.get_profile_name(game.winner_token)
             }
-            # Try winner's profile-specific celebration video
+            # Use base profile for celebration lookup
             winner_profile_name = game.get_profile_name(game.winner_token)
+            base_profiles = getattr(game, "custom_profile_base", {})
+            base_profile = base_profiles.get(winner_profile_name, winner_profile_name)
             winner_profile = None
             all_profiles = game.profile_manager.standard_profiles + game.profile_manager.guest_profiles
             for p in all_profiles:
-                if p.name == winner_profile_name:
+                if p.name == base_profile:
                     winner_profile = p
                     break
             # Add winner profile image URL if available
             if winner_profile and winner_profile.image:
-                payload["winner_profile_image"] = f"/profile_image/{winner_profile_name}"
+                payload["winner_profile_image"] = f"/profile_image/{base_profile}"
 
             if winner_profile and winner_profile.celebration and os.path.exists(winner_profile.celebration):
                 # Use profile-specific celebration video served via dedicated route
-                payload["celebration_video_url"] = f"/profile_celebration/{winner_profile_name}"
+                payload["celebration_video_url"] = f"/profile_celebration/{base_profile}"
             elif videos:
                 # Fallback to random video from celebration folder
                 chosen_video = random.choice(videos)
@@ -648,7 +665,8 @@ def on_rematch_accept():
                 "status": " (" + ", ".join(status) + ")" if status else ""
             })
 
-        socketio.emit("player_states", {"players": player_states}, namespace="/")
+        base_profiles = getattr(game, "custom_profile_base", {})
+        socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
         emit_state_to_all()
 
 
@@ -778,7 +796,8 @@ def on_disconnect():
                 "status": " (" + ", ".join(status) + ")" if status else ""
             })
 
-        socketio.emit("player_states", {"players": player_states}, namespace="/")
+        base_profiles = getattr(game, "custom_profile_base", {})
+        socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
         emit_state_to_all()
 
 

@@ -330,12 +330,17 @@ class GameState:
         # During gameplay, show all players including eliminated ones
         display_tokens = self.all_game_players if self.all_game_players else self.players
         
-        # Build profile images mapping
+
+        # Build profile images mapping, including custom names
         profile_images = {}
         all_profiles = self.profile_manager.standard_profiles + self.profile_manager.guest_profiles
         for p in all_profiles:
             if p.image:
                 profile_images[p.name] = f"/profile_image/{p.name}"
+        # Add custom names (if any) using their base profile
+        if hasattr(self, "custom_profile_base"):
+            for custom_name, base_name in self.custom_profile_base.items():
+                profile_images[custom_name] = f"/profile_image/{base_name}"
         
         # Build player last bids mapping
         player_last_bids = {}

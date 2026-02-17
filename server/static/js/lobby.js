@@ -8,8 +8,9 @@
   let availableProfiles = [];
   let availableDiceSets = [];
 
-  // Track picked profiles
+  // Track picked profiles and joined names
   let pickedProfiles = new Set();
+  let joinedNames = new Set();
 
   function renderProfileGrid(profiles) {
     const grid = document.getElementById("profile_grid");
@@ -89,6 +90,7 @@
 
   function selectProfile(name) {
     selectedProfile = name;
+    // Do not hide the custom name error here
     // Highlight selected
     document.querySelectorAll(".profile-card").forEach((el) => {
       el.classList.toggle("selected", el.getAttribute("data-profile") === name);
@@ -106,16 +108,31 @@
 
   function updateJoinButton() {
     const btn = document.getElementById("join_button");
-    btn.disabled = !(selectedProfile && selectedDiceSet);
+    const customInput = document.getElementById("custom_profile_name");
+    let customName = customInput ? customInput.value.trim() : "";
+    let nameError = false;
+    if (customName.length > 0 && (customName.length < 2 || customName.length > 18)) nameError = true;
+    else if (customName.length > 0 && joinedNames.has(customName)) nameError = true;
+    // Only allow join if a profile is selected, not picked, and name is valid (or blank)
+    btn.disabled = !selectedProfile || !selectedDiceSet || pickedProfiles.has(selectedProfile) || nameError;
   }
 
   function joinProfile() {
-    if (!selectedProfile || !selectedDiceSet) return;
-    state.profile = selectedProfile;
+    const customInput = document.getElementById("custom_profile_name");
+    let customName = customInput ? customInput.value.trim() : "";
+    let nameError = false;
+    if (customName.length > 0 && (customName.length < 2 || customName.length > 18)) nameError = true;
+    else if (customName.length > 0 && joinedNames.has(customName)) nameError = true;
+    if (!selectedProfile || !selectedDiceSet || pickedProfiles.has(selectedProfile) || nameError) return;
+    let displayName = (customName.length >= 2 && customName.length <= 18) ? customName : selectedProfile;
+    state.profile = displayName;
+    state.baseProfile = selectedProfile; // store the picked profile for image lookup
     state.diceTheme = selectedDiceSet;
     localStorage.setItem("diceTheme", state.diceTheme);
+    localStorage.setItem("customProfileName", customName);
     socket.emit("join_profile", {
-      profile: state.profile,
+      profile: displayName,
+      base_profile: selectedProfile,
       token: state.playerToken,
       dice_theme: state.diceTheme,
     });
@@ -144,6 +161,21 @@
       game.updateActionBar({ started: false });
     }
   }
+  // Custom name input events
+  const customInput = document.getElementById("custom_profile_name");
+  if (customInput) {
+    customInput.addEventListener("input", function () {
+      // Validate
+      let val = customInput.value.trim();
+      let error = "";
+      if (val.length > 0 && (val.length < 2 || val.length > 18)) error = "Name must be 2-18 characters.";
+      else if (val.length > 0 && joinedNames.has(val)) error = "That name is already taken.";
+      document.getElementById("custom_name_error").textContent = error;
+      document.getElementById("custom_name_error").style.display = error ? "block" : "none";
+      updateJoinButton();
+    });
+    // Do not autofill previous custom name from localStorage
+  }
 
   // --- Socket events ---
   socket.emit("request_profiles");
@@ -166,17 +198,18 @@
     }
   });
 
-  // Listen for player_states to update picked profiles
+  // Listen for player_states to update picked profiles and joined names (single handler)
   socket.on("player_states", (data) => {
-    // data.players: [{name, connected, ready, status}]
     pickedProfiles = new Set();
+    joinedNames = new Set();
+    // Use base profile for cross-out logic, always from event
+    let baseProfiles = data.base_profiles || {};
     (data.players || []).forEach((p) => {
-      if (p.name && p.name !== state.profile) {
-        pickedProfiles.add(p.name);
-      }
+      joinedNames.add(p.name);
+      let base = baseProfiles[p.name] || p.name;
+      pickedProfiles.add(base);
     });
     renderProfileGrid(availableProfiles);
-    // If selected profile is now picked, deselect
     if (selectedProfile && pickedProfiles.has(selectedProfile)) {
       selectedProfile = null;
       updateJoinButton();
@@ -362,29 +395,7 @@
     }
   });
 
-  socket.on("player_states", (data) => {
-    state.playerStatuses = {};
-    data.players.forEach((p) => {
-      const hideStatus = state.lastState && state.lastState.started;
-      state.playerStatuses[p.name] = hideStatus ? "" : p.status || "";
-    });
-    if (state.lastState && game.renderPlayers) {
-      const displayPlayers = state.lastState.all_players || state.lastState.players;
-      game.renderPlayers(displayPlayers, state.lastState.current_turn);
-    }
-
-    if (state.profile) {
-      const me = data.players.find((p) => p.name === state.profile);
-      if (me) {
-        const actionReady = document.getElementById("action_ready");
-        if (actionReady && !state.lastState?.started) {
-          const isReady = !!me.ready;
-          actionReady.textContent = isReady ? "Not Ready" : "Ready";
-          actionReady.onclick = isReady ? notReady : ready;
-        }
-      }
-    }
-  });
+  // (Removed duplicate player_states handler for clarity and safety)
 
   socket.on("rematch_reset", (data) => {
     state.lastState = {
