@@ -34,11 +34,6 @@ def get_available_dice_sets():
 def build_available_profiles_payload():
     profiles = []
     for p in game.profile_manager.standard_profiles:
-        if p.name == "Guest":
-            profiles.append({"name": p.name, "emoji": p.emoji or ""})
-            continue
-        if p.name in game.profile_to_token:
-            continue
         profiles.append({"name": p.name, "emoji": p.emoji or ""})
     return profiles
 

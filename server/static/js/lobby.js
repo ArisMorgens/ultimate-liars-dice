@@ -1,53 +1,119 @@
+
 (function () {
   const { socket, state, game } = window.App;
 
-  const diceThemeSelect = document.getElementById("dice_theme");
-  if (diceThemeSelect) {
-    diceThemeSelect.value = state.diceTheme;
-    diceThemeSelect.addEventListener("change", () => {
-      state.diceTheme = diceThemeSelect.value || "default";
-      localStorage.setItem("diceTheme", state.diceTheme);
-      if (state.lastState && game.renderState) {
-        game.renderState(state.lastState);
+  // --- Lobby UI logic ---
+  let selectedProfile = null;
+  let selectedDiceSet = null;
+  let availableProfiles = [];
+  let availableDiceSets = [];
+
+  // Track picked profiles
+  let pickedProfiles = new Set();
+
+  function renderProfileGrid(profiles) {
+    const grid = document.getElementById("profile_grid");
+    grid.innerHTML = "";
+    profiles.forEach((p) => {
+      const isPicked = pickedProfiles.has(p.name);
+      const card = document.createElement("div");
+      card.className = "profile-card" + (isPicked ? " picked" : "");
+      card.tabIndex = isPicked ? -1 : 0;
+      card.setAttribute("data-profile", p.name);
+
+      const img = document.createElement("img");
+      img.src = `/profile_image/${encodeURIComponent(p.name)}`;
+      img.alt = p.name + " profile";
+      img.onerror = function () { this.src = "/static/assets/emotes/index.png"; };
+
+      const name = document.createElement("div");
+      name.className = "profile-name";
+      name.textContent = p.name;
+
+      card.appendChild(img);
+      card.appendChild(name);
+
+      if (isPicked) {
+        const pickedLabel = document.createElement("div");
+        pickedLabel.className = "picked-label";
+        pickedLabel.textContent = "picked";
+        card.appendChild(pickedLabel);
+      } else {
+        card.onclick = () => {
+          selectProfile(p.name);
+        };
+        card.onkeydown = (e) => {
+          if (e.key === "Enter" || e.key === " ") selectProfile(p.name);
+        };
       }
+
+      grid.appendChild(card);
     });
   }
 
-  socket.emit("request_profiles");
-  socket.emit("reconnect_with_token", { token: state.playerToken });
+  function renderDiceSetGrid(diceSets) {
+    const grid = document.getElementById("dice_set_grid");
+    grid.innerHTML = "";
+    diceSets.forEach((setName) => {
+      const card = document.createElement("div");
+      card.className = "dice-set-card";
+      card.tabIndex = 0;
+      card.setAttribute("data-dice-set", setName);
 
-  socket.on("available_profiles", (data) => {
-    const select = document.getElementById("profile");
-    if (select) {
-      select.innerHTML = "";
-      data.profiles.forEach((p) => {
-        const option = document.createElement("option");
-        option.value = p.name;
-        option.textContent = `${p.name} ${p.emoji || ""}`;
-        select.appendChild(option);
-      });
-    }
+      const label = document.createElement("div");
+      label.className = "dice-set-name";
+      label.textContent = setName;
 
-    const diceSelect = document.getElementById("dice_theme");
-    if (diceSelect && data.dice_sets) {
-      diceSelect.innerHTML = "";
-      data.dice_sets.forEach((setName) => {
-        const option = document.createElement("option");
-        option.value = setName;
-        option.textContent = setName;
-        if (setName === state.diceTheme) {
-          option.selected = true;
-        }
-        diceSelect.appendChild(option);
-      });
-    }
-  });
+      const preview = document.createElement("div");
+      preview.className = "dice-preview";
+      for (let i = 1; i <= 5; i++) {
+        const img = document.createElement("img");
+        img.src = `/static/assets/dice/${setName}/${i}.png`;
+        img.alt = `${setName} die ${i}`;
+        preview.appendChild(img);
+      }
+
+      card.appendChild(label);
+      card.appendChild(preview);
+
+      card.onclick = () => {
+        selectDiceSet(setName);
+      };
+      card.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") selectDiceSet(setName);
+      };
+
+      grid.appendChild(card);
+    });
+  }
+
+  function selectProfile(name) {
+    selectedProfile = name;
+    // Highlight selected
+    document.querySelectorAll(".profile-card").forEach((el) => {
+      el.classList.toggle("selected", el.getAttribute("data-profile") === name);
+    });
+    updateJoinButton();
+  }
+
+  function selectDiceSet(setName) {
+    selectedDiceSet = setName;
+    document.querySelectorAll(".dice-set-card").forEach((el) => {
+      el.classList.toggle("selected", el.getAttribute("data-dice-set") === setName);
+    });
+    updateJoinButton();
+  }
+
+  function updateJoinButton() {
+    const btn = document.getElementById("join_button");
+    btn.disabled = !(selectedProfile && selectedDiceSet);
+  }
 
   function joinProfile() {
-    const profileSelect = document.getElementById("profile");
-    if (profileSelect) {
-      state.profile = profileSelect.value;
-    }
+    if (!selectedProfile || !selectedDiceSet) return;
+    state.profile = selectedProfile;
+    state.diceTheme = selectedDiceSet;
+    localStorage.setItem("diceTheme", state.diceTheme);
     socket.emit("join_profile", {
       profile: state.profile,
       token: state.playerToken,
@@ -78,6 +144,49 @@
       game.updateActionBar({ started: false });
     }
   }
+
+  // --- Socket events ---
+  socket.emit("request_profiles");
+  socket.emit("reconnect_with_token", { token: state.playerToken });
+
+  socket.on("available_profiles", (data) => {
+    availableProfiles = data.profiles || [];
+    availableDiceSets = data.dice_sets || ["default"];
+    // pickedProfiles is updated by player_states event
+    renderProfileGrid(availableProfiles);
+    renderDiceSetGrid(availableDiceSets);
+    // Auto-select previous choices if available
+    if (state.profile && availableProfiles.some(p => p.name === state.profile) && !pickedProfiles.has(state.profile)) {
+      selectProfile(state.profile);
+    }
+    if (state.diceTheme && availableDiceSets.includes(state.diceTheme)) {
+      selectDiceSet(state.diceTheme);
+    } else {
+      selectDiceSet(availableDiceSets[0]);
+    }
+  });
+
+  // Listen for player_states to update picked profiles
+  socket.on("player_states", (data) => {
+    // data.players: [{name, connected, ready, status}]
+    pickedProfiles = new Set();
+    (data.players || []).forEach((p) => {
+      if (p.name && p.name !== state.profile) {
+        pickedProfiles.add(p.name);
+      }
+    });
+    renderProfileGrid(availableProfiles);
+    // If selected profile is now picked, deselect
+    if (selectedProfile && pickedProfiles.has(selectedProfile)) {
+      selectedProfile = null;
+      updateJoinButton();
+    }
+  });
+
+  // Join button
+  document.getElementById("join_button").onclick = joinProfile;
+
+  // ...existing code...
 
   function ready() {
     socket.emit("ready");

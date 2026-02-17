@@ -10,15 +10,14 @@
 
 <h1>Liar's Dice</h1>
 
-<!-- Profile Selection -->
+
+<!-- Profile Selection (Upgraded) -->
 <div id="profile_selection">
-  <label for="profile">Pick your profile:</label>
-  <select id="profile"></select>
-  <label for="dice_theme" style="margin-left: 12px;">Dice set:</label>
-  <select id="dice_theme">
-    <option value="default" selected>Default</option>
-  </select>
-  <button onclick="joinProfile()">Join</button>
+  <h2>Pick your profile</h2>
+  <div id="profile_grid" class="profile-grid"></div>
+  <h3 style="margin-top: 18px;">Pick your dice set</h3>
+  <div id="dice_set_grid" class="dice-set-grid"></div>
+  <button id="join_button" class="action-button primary" disabled>Join</button>
 </div>
 
 <!-- Game UI (hidden initially) -->
