@@ -46,7 +46,7 @@ class GameState:
             # Profile already taken
             return False
         
-        success = self.profile_manager.assign_profile(profile_name, None)
+        success = self.profile_manager.assign_profile(profile_name, sid)
         if not success:
             return False
         
@@ -60,18 +60,20 @@ class GameState:
         """Update SID for a token (e.g., on reconnect)"""
         old_sid = self.token_to_sid.get(token)
         if old_sid:
-            del self.sid_to_token[old_sid]
+            self.sid_to_token.pop(old_sid, None)
         self.token_to_sid[token] = new_sid
         self.sid_to_token[new_sid] = token
 
     def release_profile(self, token):
         profile = self.token_to_profile.get(token)
         if profile:
-            self.profile_manager.release_profile(None)
+            sid = self.token_to_sid.get(token)
+            self.profile_manager.release_profile(sid)
             del self.token_to_profile[token]
             del self.profile_to_token[profile]
         if token in self.token_to_sid:
-            del self.token_to_sid[token]
+            sid = self.token_to_sid.pop(token)
+            self.sid_to_token.pop(sid, None)
 
     def create_guest_profile(self):
         return self.profile_manager.create_guest_profile()

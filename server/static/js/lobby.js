@@ -214,6 +214,16 @@
       selectedProfile = null;
       updateJoinButton();
     }
+    // Update ready/not-ready labels on player pills in the game UI
+    state.playerStatuses = {};
+    (data.players || []).forEach((p) => {
+      state.playerStatuses[p.name] = p.status || "";
+    });
+    if (game.renderPlayers && state.lastState) {
+      const displayPlayers = state.lastState.all_players || state.lastState.players || [];
+      const themeMap = (state.lastState.dice_themes) || {};
+      game.renderPlayers(displayPlayers, state.lastState.current_turn, {}, {}, themeMap);
+    }
   });
 
   // Join button
@@ -333,9 +343,7 @@
 
     const actionReady = document.getElementById("action_ready");
     if (actionReady && data.state && !data.state.started) {
-      const isReady = data.state && data.state.players && data.state.players.includes(data.profile)
-        ? false
-        : false;
+      const isReady = !!data.is_ready;
       actionReady.textContent = isReady ? "Not Ready" : "Ready";
       actionReady.onclick = isReady ? notReady : ready;
     }

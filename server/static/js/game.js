@@ -324,10 +324,8 @@
         const entryIndex = sequence.findIndex((s) => s.count === entry.count && s.isStar === entry.isStar);
 
         if (currentState.bidding_mode === "increase_count_only") {
-          if (entryIndex < currentBidIndex) {
+          if (entryIndex <= currentBidIndex) {
             isInvalidBid = true;
-          } else if (entryIndex === currentBidIndex) {
-            isInvalidBid = false;
           }
         } else {
           if (entryIndex < currentBidIndex) {

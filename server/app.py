@@ -199,6 +199,27 @@ def send_profiles():
         "profiles": build_available_profiles_payload(),
         "dice_sets": get_available_dice_sets()
     })
+    # Also send current lobby occupants so the profile grid shows who's already picked
+    player_states = []
+    for t in game.players:
+        player_profile = game.token_to_profile.get(t, "Unknown")
+        is_connected = t in game.connected_tokens
+        is_ready = t in game.ready
+        status = []
+        if not is_connected:
+            status.append("disconnected")
+        elif not game.started and is_ready:
+            status.append("ready")
+        elif not game.started and not is_ready:
+            status.append("not ready")
+        player_states.append({
+            "name": player_profile,
+            "connected": is_connected,
+            "ready": is_ready,
+            "status": " (" + ", ".join(status) + ")" if status else ""
+        })
+    base_profiles = getattr(game, "custom_profile_base", {})
+    emit("player_states", {"players": player_states, "base_profiles": base_profiles})
 
 
 @socketio.on("reconnect_with_token")
@@ -222,7 +243,8 @@ def reconnect_with_token(data):
         "state": game.build_player_state(token),
         "profile": existing_profile,
         "token": token,
-        "is_creator": token == game.lobby_creator_token
+        "is_creator": token == game.lobby_creator_token,
+        "is_ready": token in game.ready
     }, room=sid)
 
     # Broadcast updated player states
@@ -312,7 +334,8 @@ def join_profile(data):
         "state": game.build_player_state(token),
         "profile": profile_name,
         "token": token,
-        "is_creator": token == game.lobby_creator_token
+        "is_creator": token == game.lobby_creator_token,
+        "is_ready": token in game.ready
     }, room=sid)
 
     # Add token to connected players
@@ -773,7 +796,8 @@ def on_disconnect():
     
     if token:
         game.connected_tokens.discard(token)
-        
+        del game.sid_to_token[sid]
+
         # Build and broadcast updated player states
         player_states = []
         for t in game.players:
