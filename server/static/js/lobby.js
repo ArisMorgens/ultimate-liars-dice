@@ -9,6 +9,8 @@
       actionReady.textContent = "Not Ready";
       actionReady.onclick = notReady;
     }
+    const exitLobbyBtn = document.getElementById("action_exit_lobby");
+    if (exitLobbyBtn) exitLobbyBtn.disabled = true;
   }
 
   function notReady() {
@@ -18,7 +20,22 @@
       actionReady.textContent = "Ready";
       actionReady.onclick = ready;
     }
+    const exitLobbyBtn = document.getElementById("action_exit_lobby");
+    if (exitLobbyBtn) exitLobbyBtn.disabled = false;
   }
+
+  function exitLobby() {
+    socket.emit("leave_lobby");
+  }
+
+  socket.on("left_lobby", () => {
+    document.body.classList.remove("in-game");
+    const gameUi = document.getElementById("game_ui");
+    if (gameUi) gameUi.style.display = "none";
+    const profileSelection = document.getElementById("profile_selection");
+    if (profileSelection) profileSelection.style.display = "block";
+    socket.emit("request_profiles");
+  });
 
   // Update ready/not-ready labels on player pills whenever lobby state changes
   socket.on("player_states", (data) => {
@@ -99,6 +116,8 @@
       const isReady = !!data.is_ready;
       actionReady.textContent = isReady ? "Not Ready" : "Ready";
       actionReady.onclick = isReady ? notReady : ready;
+      const exitLobbyBtn = document.getElementById("action_exit_lobby");
+      if (exitLobbyBtn) exitLobbyBtn.disabled = isReady;
     }
 
     if (data.state && data.state.started) {
@@ -140,8 +159,11 @@
       actionReady.textContent = "Ready";
       actionReady.onclick = ready;
     }
+    const exitLobbyBtn = document.getElementById("action_exit_lobby");
+    if (exitLobbyBtn) exitLobbyBtn.disabled = false;
   });
 
   window.ready = ready;
   window.notReady = notReady;
+  window.exitLobby = exitLobby;
 })();

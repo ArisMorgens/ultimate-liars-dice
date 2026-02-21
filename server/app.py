@@ -375,6 +375,64 @@ def join_profile(data):
     emit_state_to_all()
 
 
+@socketio.on("leave_lobby")
+def on_leave_lobby():
+    sid = request.sid
+    token = game.sid_to_token.get(sid)
+    if not token or game.started:
+        return
+
+    profile_name = game.token_to_profile.get(token)
+
+    if token in game.players:
+        game.players.remove(token)
+    game.ready.discard(token)
+    game.connected_tokens.discard(token)
+    game.token_dice_count.pop(token, None)
+    game.token_dice_theme.pop(token, None)
+
+    if profile_name and profile_name in game.dice:
+        del game.dice[profile_name]
+    if hasattr(game, "custom_profile_base") and profile_name in game.custom_profile_base:
+        del game.custom_profile_base[profile_name]
+
+    if token == game.lobby_creator_token:
+        game.lobby_creator_token = game.players[0] if game.players else None
+
+    if game.countdown_active:
+        game.countdown_active = False
+        socketio.emit("countdown_stopped", namespace="/")
+
+    game.release_profile(token)
+
+    emit("left_lobby")
+
+    player_states = []
+    for t in game.players:
+        player_profile = game.token_to_profile.get(t, "Unknown")
+        is_connected = t in game.connected_tokens
+        is_ready = t in game.ready
+        status = []
+        if not is_connected:
+            status.append("disconnected")
+        elif not game.started and is_ready:
+            status.append("ready")
+        elif not game.started and not is_ready:
+            status.append("not ready")
+        player_states.append({
+            "name": player_profile,
+            "connected": is_connected,
+            "ready": is_ready,
+            "status": " (" + ", ".join(status) + ")" if status else ""
+        })
+    base_profiles = getattr(game, "custom_profile_base", {})
+    socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
+    socketio.emit("available_profiles", {
+        "profiles": build_available_profiles_payload(),
+        "dice_sets": get_available_dice_sets()
+    }, namespace="/")
+
+
 @socketio.on("ready")
 def on_ready():
     sid = request.sid

@@ -71,6 +71,7 @@
     const rollButton = document.getElementById("action_roll");
     const makeBidButton = document.getElementById("action_make_bid");
     const callLiarButton = document.getElementById("action_call_liar");
+    const changeProfileButton = document.getElementById("action_exit_lobby");
 
     if (!readyButton || !rollButton || !makeBidButton || !callLiarButton) {
       return;
@@ -81,12 +82,14 @@
       rollButton.classList.add("is-hidden");
       makeBidButton.classList.add("is-hidden");
       callLiarButton.classList.add("is-hidden");
+      if (changeProfileButton) changeProfileButton.classList.add("is-hidden");
     };
 
     hideAll();
 
     if (!stateData || !stateData.started) {
       readyButton.classList.remove("is-hidden");
+      if (changeProfileButton) changeProfileButton.classList.remove("is-hidden");
       return;
     }
 
