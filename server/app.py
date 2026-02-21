@@ -138,8 +138,9 @@ def index():
 @app.route("/profile_emotes/<profile_name>")
 def profile_emotes(profile_name):
     """Return emotes for a given profile (profile-specific or default)."""
-    # Check custom profile folder for emotes.json or index.json
-    custom_dir = os.path.join(BASE_DIR, "profiles", "custom", profile_name)
+    # Resolve custom name → base profile name so emotes are loaded from the right folder
+    base_name = getattr(game, "custom_profile_base", {}).get(profile_name, profile_name)
+    custom_dir = os.path.join(BASE_DIR, "profiles", "custom", base_name)
     custom_emotes = os.path.join(custom_dir, "emotes.json")
     custom_index = os.path.join(custom_dir, "index.json")
     default_path = os.path.join(BASE_DIR, "static", "assets", "emotes", "index.json")
@@ -850,8 +851,10 @@ def on_send_emote(data):
 
     profile_name = game.get_profile_name(token)
 
+    # Resolve custom name → base profile name so emotes are loaded from the right folder
+    base_name = getattr(game, "custom_profile_base", {}).get(profile_name, profile_name)
     # Look for profile-specific emotes (emotes.json or index.json), fallback to default
-    custom_dir = os.path.join(BASE_DIR, "profiles", "custom", profile_name)
+    custom_dir = os.path.join(BASE_DIR, "profiles", "custom", base_name)
     custom_emotes = os.path.join(custom_dir, "emotes.json")
     custom_index = os.path.join(custom_dir, "index.json")
     default_path = os.path.join(BASE_DIR, "static", "assets", "emotes", "index.json")
