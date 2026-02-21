@@ -28,19 +28,50 @@
 
 <!-- Game UI (hidden initially) -->
 <div id="game_ui" style="display: none;">
-  <div id="game_info" style="text-align: center; margin: 8px 0; font-size: 14px;">
+  <div id="game_info" style="display: none; text-align: center; margin: 8px 0; font-size: 14px;">
     Mode: <span id="selected_mode">None</span> | Gatling: <span id="selected_gatling">Off</span>
   </div>
 
   <div id="table_top"></div>
-  <div id="mode_controls">
-    <label for="mode">Select Bidding Mode:</label>
-    <select id="mode">
-      <option value="standard" selected>Standard (increase count/value)</option>
-      <option value="increase_count_only">Increase count only</option>
-    </select>
-    <label for="gatling" style="margin-left: 12px;">Gatling:</label>
-    <input id="gatling" type="checkbox" />
+  <div id="lobby_vote_controls" style="display: none;">
+    <div class="vote-section">
+      <div class="vote-section-title">Bidding Mode</div>
+      <div class="vote-options">
+        <div class="vote-card" id="vote_standard" onclick="voteMode('standard')">
+          <div class="vote-card-title">Standard</div>
+          <div class="vote-card-desc">Increase count or face value</div>
+          <div class="vote-badge" id="vote_standard_count">50%</div>
+          <div class="vote-tally" id="tally_standard">0 votes</div>
+          <div class="vote-prob-bar" id="bar_standard" style="width: 50%;"></div>
+        </div>
+        <div class="vote-card" id="vote_count_only" onclick="voteMode('increase_count_only')">
+          <div class="vote-card-title">Count Only</div>
+          <div class="vote-card-desc">Increase count only</div>
+          <div class="vote-badge" id="vote_count_only_count">50%</div>
+          <div class="vote-tally" id="tally_count_only">0 votes</div>
+          <div class="vote-prob-bar" id="bar_count_only" style="width: 50%;"></div>
+        </div>
+      </div>
+    </div>
+    <div class="vote-section">
+      <div class="vote-section-title">Gatling</div>
+      <div class="vote-options">
+        <div class="vote-card" id="vote_gatling_off" onclick="voteGatling(false)">
+          <div class="vote-card-title">Off</div>
+          <div class="vote-card-desc">Only challenger loses on exact bid</div>
+          <div class="vote-badge" id="vote_gatling_off_count">50%</div>
+          <div class="vote-tally" id="tally_gatling_off">0 votes</div>
+          <div class="vote-prob-bar" id="bar_gatling_off" style="width: 50%;"></div>
+        </div>
+        <div class="vote-card" id="vote_gatling_on" onclick="voteGatling(true)">
+          <div class="vote-card-title">On</div>
+          <div class="vote-card-desc">All others lose on exact bid</div>
+          <div class="vote-badge" id="vote_gatling_on_count">50%</div>
+          <div class="vote-tally" id="tally_gatling_on">0 votes</div>
+          <div class="vote-prob-bar" id="bar_gatling_on" style="width: 50%;"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div id="bid_section" style="margin: 12px 0;">

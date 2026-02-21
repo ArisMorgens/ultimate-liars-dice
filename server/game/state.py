@@ -19,7 +19,6 @@ class GameState:
         self.started = False
         self.game_over = False
         self.winner_token = None
-        self.lobby_creator_token = None  # token of lobby creator
         self.countdown_active = False
         self.settings = {"joker_star": True, "bidding_mode": "standard", "gatling": False}
         self.connected_tokens = set()  # currently online tokens
@@ -32,6 +31,27 @@ class GameState:
         self.token_dice_theme = {}  # token -> dice theme
         self.token_last_bid = {}  # token -> (count, value) - track each player's last bid
         self.bids_made_this_round = set()  # token -> tokens that have bid in current round
+        self.mode_votes = {}  # token -> "standard" | "increase_count_only"
+        self.gatling_votes = {}  # token -> True | False
+
+    def tally_votes(self):
+        """Reset settings to defaults (used when vote dicts are empty, e.g. after rematch)."""
+        self.settings["bidding_mode"] = "standard"
+        self.settings["gatling"] = False
+
+    def resolve_votes(self):
+        """Probabilistically decide settings from current votes and apply them."""
+        standard = sum(1 for v in self.mode_votes.values() if v == "standard")
+        count_only = sum(1 for v in self.mode_votes.values() if v == "increase_count_only")
+        mode_total = standard + count_only
+        standard_prob = (standard / mode_total) if mode_total > 0 else 0.5
+        self.settings["bidding_mode"] = "standard" if random.random() < standard_prob else "increase_count_only"
+
+        gatling_on = sum(1 for v in self.gatling_votes.values() if v is True)
+        gatling_off = sum(1 for v in self.gatling_votes.values() if v is False)
+        gatling_total = gatling_on + gatling_off
+        on_prob = (gatling_on / gatling_total) if gatling_total > 0 else 0.5
+        self.settings["gatling"] = random.random() < on_prob
 
     def get_available_profiles(self):
         return self.profile_manager.get_available_profiles()
@@ -78,10 +98,6 @@ class GameState:
     def create_guest_profile(self):
         return self.profile_manager.create_guest_profile()
     
-    def set_lobby_creator(self, token):
-        if self.lobby_creator_token is None:
-            self.lobby_creator_token = token
-
     def all_ready(self):
         return len(self.players) > 1 and len(self.ready) == len(self.players)
 
@@ -228,6 +244,7 @@ class GameState:
                 self.dice[profile] = []
         self.rematch_votes = set()  # Clear rematch votes
         self.all_game_players = []  # Clear the game players list
+        # Keep mode_votes and gatling_votes so players' selections persist into the next lobby
 
     def resolve_challenge(self, challenger_token):
         if self.current_bid is None:

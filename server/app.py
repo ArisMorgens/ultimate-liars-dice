@@ -55,6 +55,43 @@ def emit_state_to_token(token):
     socketio.emit("state", game.build_player_state(token), room=sid)
 
 
+def build_vote_update():
+    """Build the vote_update payload broadcast to all lobby players.
+
+    Probabilities are computed only from votes that were actually cast.
+    With no votes the display defaults to 50 / 50.
+    """
+    standard  = sum(1 for v in game.mode_votes.values()    if v == "standard")
+    count_only = sum(1 for v in game.mode_votes.values()   if v == "increase_count_only")
+    gatling_on  = sum(1 for v in game.gatling_votes.values() if v is True)
+    gatling_off = sum(1 for v in game.gatling_votes.values() if v is False)
+
+    mode_total    = standard + count_only
+    gatling_total = gatling_on + gatling_off
+
+    std_pct = round(standard  / mode_total    * 100) if mode_total    > 0 else 50
+    co_pct  = 100 - std_pct   if mode_total    > 0 else 50
+    gon_pct = round(gatling_on / gatling_total * 100) if gatling_total > 0 else 50
+    goff_pct = 100 - gon_pct  if gatling_total > 0 else 50
+
+    votes_by_player = {}
+    for t in game.players:
+        profile = game.token_to_profile.get(t)
+        if profile:
+            votes_by_player[profile] = {
+                "mode":    game.mode_votes.get(t),
+                "gatling": game.gatling_votes.get(t),
+            }
+
+    return {
+        "mode_probs":    {"standard": std_pct, "increase_count_only": co_pct},
+        "mode_counts":   {"standard": standard, "increase_count_only": count_only},
+        "gatling_probs": {"on": gon_pct, "off": goff_pct},
+        "gatling_counts": {"on": gatling_on, "off": gatling_off},
+        "votes_by_player": votes_by_player,
+    }
+
+
 # ----------------- Countdown logic -----------------
 def check_start_countdown():
     if game.all_ready() and not game.countdown_active:
@@ -79,6 +116,7 @@ def check_start_countdown():
                 socketio.emit("countdown_stopped", namespace="/")
                 return
 
+            game.resolve_votes()
             game.start_game()
             current_profile = game.token_to_profile.get(game.get_current_player(), None)
             socketio.emit("game_started", {
@@ -243,8 +281,8 @@ def reconnect_with_token(data):
         "state": game.build_player_state(token),
         "profile": existing_profile,
         "token": token,
-        "is_creator": token == game.lobby_creator_token,
-        "is_ready": token in game.ready
+        "is_ready": token in game.ready,
+        "vote_update": build_vote_update(),
     }, room=sid)
 
     # Broadcast updated player states
@@ -322,9 +360,6 @@ def join_profile(data):
     dice_theme = data.get("dice_theme") or "default"
     game.token_dice_theme[token] = dice_theme
 
-    if game.lobby_creator_token is None:
-        game.lobby_creator_token = token
-
     # Ensure dice exist for this profile
     if profile_name not in game.dice:
         game.dice[profile_name] = [random.randint(1, 6) for _ in range(5)]
@@ -334,8 +369,8 @@ def join_profile(data):
         "state": game.build_player_state(token),
         "profile": profile_name,
         "token": token,
-        "is_creator": token == game.lobby_creator_token,
-        "is_ready": token in game.ready
+        "is_ready": token in game.ready,
+        "vote_update": build_vote_update(),
     }, room=sid)
 
     # Add token to connected players
@@ -396,12 +431,12 @@ def on_leave_lobby():
     if hasattr(game, "custom_profile_base") and profile_name in game.custom_profile_base:
         del game.custom_profile_base[profile_name]
 
-    if token == game.lobby_creator_token:
-        game.lobby_creator_token = game.players[0] if game.players else None
-
     if game.countdown_active:
         game.countdown_active = False
         socketio.emit("countdown_stopped", namespace="/")
+
+    game.mode_votes.pop(token, None)
+    game.gatling_votes.pop(token, None)
 
     game.release_profile(token)
 
@@ -431,6 +466,7 @@ def on_leave_lobby():
         "profiles": build_available_profiles_payload(),
         "dice_sets": get_available_dice_sets()
     }, namespace="/")
+    socketio.emit("vote_update", build_vote_update(), namespace="/")
 
 
 @socketio.on("ready")
@@ -714,7 +750,8 @@ def on_rematch_accept():
                 "status": " (" + ", ".join(status) + ")" if status else ""
             })
         
-        # Broadcast rematch reset to ALL players individually with their is_creator status
+        # Broadcast rematch reset to all players
+        vote_update = build_vote_update()
         for player_token in game.players:
             player_sid = game.token_to_sid.get(player_token)
             if player_sid:
@@ -722,7 +759,7 @@ def on_rematch_accept():
                     "players": player_states,
                     "bidding_mode": game.settings["bidding_mode"],
                     "gatling": game.settings["gatling"],
-                    "is_creator": player_token == game.lobby_creator_token
+                    "vote_update": vote_update
                 }, room=player_sid, namespace="/")
 
         player_states = []
@@ -748,45 +785,53 @@ def on_rematch_accept():
 
         base_profiles = getattr(game, "custom_profile_base", {})
         socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
+        socketio.emit("vote_update", build_vote_update(), namespace="/")
         emit_state_to_all()
 
 
-# ----------------- Bidding Mode -----------------
-@socketio.on("set_mode")
-def on_set_mode(data):
+# ----------------- Lobby Voting -----------------
+@socketio.on("vote_mode")
+def on_vote_mode(data):
     sid = request.sid
     token = game.sid_to_token.get(sid)
-    
-    if token != game.lobby_creator_token:
-        emit("error", {"msg": "Only the lobby creator can select the mode"}, room=sid)
-        return
-    if game.started:
-        emit("error", {"msg": "Cannot change mode after game start"}, room=sid)
+    if not token or game.started:
         return
 
     mode = data.get("mode")
     if mode in ["standard", "increase_count_only"]:
-        game.settings["bidding_mode"] = mode
-        socketio.emit("mode_set", {"mode": mode}, namespace="/")
+        if game.mode_votes.get(token) == mode:
+            del game.mode_votes[token]  # toggle off
+        else:
+            game.mode_votes[token] = mode
+    elif mode is None:
+        game.mode_votes.pop(token, None)
     else:
-        emit("error", {"msg": "Invalid mode"}, room=sid)
+        emit("error", {"msg": "Invalid mode"})
+        return
+
+    socketio.emit("vote_update", build_vote_update(), namespace="/")
 
 
-@socketio.on("set_gatling")
-def on_set_gatling(data):
+@socketio.on("vote_gatling")
+def on_vote_gatling(data):
     sid = request.sid
     token = game.sid_to_token.get(sid)
-
-    if token != game.lobby_creator_token:
-        emit("error", {"msg": "Only the lobby creator can toggle gatling"}, room=sid)
-        return
-    if game.started:
-        emit("error", {"msg": "Cannot change gatling after game start"}, room=sid)
+    if not token or game.started:
         return
 
-    enabled = bool(data.get("enabled"))
-    game.settings["gatling"] = enabled
-    socketio.emit("gatling_set", {"enabled": enabled}, namespace="/")
+    raw = data.get("enabled")
+    if raw is None:
+        game.gatling_votes.pop(token, None)
+    elif isinstance(raw, bool):
+        if game.gatling_votes.get(token) == raw:
+            del game.gatling_votes[token]  # toggle off
+        else:
+            game.gatling_votes[token] = raw
+    else:
+        emit("error", {"msg": "Invalid gatling value"})
+        return
+
+    socketio.emit("vote_update", build_vote_update(), namespace="/")
 
 
 # ----------------- Connect -----------------

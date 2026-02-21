@@ -37,7 +37,67 @@
     socket.emit("request_profiles");
   });
 
-  // Update ready/not-ready labels on player pills whenever lobby state changes
+  // ---- Voting ----
+
+  function voteMode(mode) {
+    socket.emit("vote_mode", { mode });
+  }
+
+  function voteGatling(enabled) {
+    socket.emit("vote_gatling", { enabled });
+  }
+
+  function applyVoteUpdate(data) {
+    if (!data) return;
+
+    const modeProbs    = data.mode_probs    || { standard: 50, increase_count_only: 50 };
+    const gatlingProbs = data.gatling_probs || { on: 50, off: 50 };
+    const modeCounts   = data.mode_counts   || { standard: 0, increase_count_only: 0 };
+    const gatCounts    = data.gatling_counts || { on: 0, off: 0 };
+
+    const stdPct  = modeProbs.standard;
+    const coPct   = modeProbs.increase_count_only;
+    const gonPct  = gatlingProbs.on;
+    const goffPct = gatlingProbs.off;
+
+    const fmtVotes = (n) => n === 1 ? "1 vote" : n + " votes";
+
+    // Update percentage badges
+    const el = (id) => document.getElementById(id);
+    if (el("vote_standard_count"))   el("vote_standard_count").textContent   = stdPct  + "%";
+    if (el("vote_count_only_count")) el("vote_count_only_count").textContent = coPct   + "%";
+    if (el("vote_gatling_on_count")) el("vote_gatling_on_count").textContent = gonPct  + "%";
+    if (el("vote_gatling_off_count"))el("vote_gatling_off_count").textContent= goffPct + "%";
+
+    // Update vote tally labels
+    if (el("tally_standard"))    el("tally_standard").textContent    = fmtVotes(modeCounts.standard);
+    if (el("tally_count_only"))  el("tally_count_only").textContent  = fmtVotes(modeCounts.increase_count_only);
+    if (el("tally_gatling_on"))  el("tally_gatling_on").textContent  = fmtVotes(gatCounts.on);
+    if (el("tally_gatling_off")) el("tally_gatling_off").textContent = fmtVotes(gatCounts.off);
+
+    // Animate probability bars
+    if (el("bar_standard"))    el("bar_standard").style.width    = stdPct  + "%";
+    if (el("bar_count_only"))  el("bar_count_only").style.width  = coPct   + "%";
+    if (el("bar_gatling_on"))  el("bar_gatling_on").style.width  = gonPct  + "%";
+    if (el("bar_gatling_off")) el("bar_gatling_off").style.width = goffPct + "%";
+
+    // Reset and re-apply my-vote highlights
+    ["vote_standard", "vote_count_only", "vote_gatling_on", "vote_gatling_off"].forEach((id) => {
+      const card = el(id);
+      if (card) card.classList.remove("my-vote");
+    });
+
+    const myVotes = (data.votes_by_player || {})[state.profile] || {};
+    if (myVotes.mode === "standard"              && el("vote_standard"))    el("vote_standard").classList.add("my-vote");
+    if (myVotes.mode === "increase_count_only"   && el("vote_count_only"))  el("vote_count_only").classList.add("my-vote");
+    if (myVotes.gatling === true                 && el("vote_gatling_on"))  el("vote_gatling_on").classList.add("my-vote");
+    if (myVotes.gatling === false                && el("vote_gatling_off")) el("vote_gatling_off").classList.add("my-vote");
+  }
+
+  socket.on("vote_update", applyVoteUpdate);
+
+  // ---- Lobby player status ----
+
   socket.on("player_states", (data) => {
     state.playerStatuses = {};
     (data.players || []).forEach((p) => {
@@ -60,36 +120,6 @@
     if (logEl) logEl.textContent = "Countdown stopped!";
   });
 
-  function setMode() {
-    const modeSelect = document.getElementById("mode");
-    if (!modeSelect) return;
-    socket.emit("set_mode", { mode: modeSelect.value });
-  }
-
-  const modeSelect = document.getElementById("mode");
-  if (modeSelect) modeSelect.addEventListener("change", setMode);
-
-  socket.on("mode_set", (data) => {
-    const selectedMode = document.getElementById("selected_mode");
-    if (selectedMode) selectedMode.textContent = data.mode;
-  });
-
-  function setGatling() {
-    const gatlingToggle = document.getElementById("gatling");
-    if (!gatlingToggle) return;
-    socket.emit("set_gatling", { enabled: gatlingToggle.checked });
-  }
-
-  const gatlingToggle = document.getElementById("gatling");
-  if (gatlingToggle) gatlingToggle.addEventListener("change", setGatling);
-
-  socket.on("gatling_set", (data) => {
-    const selectedGatling = document.getElementById("selected_gatling");
-    if (selectedGatling) selectedGatling.textContent = data.enabled ? "On" : "Off";
-    const toggle = document.getElementById("gatling");
-    if (toggle) toggle.checked = !!data.enabled;
-  });
-
   socket.on("reconnect_state", (data) => {
     const yourProfile = document.getElementById("your_profile");
     if (yourProfile) yourProfile.textContent = data.profile;
@@ -99,8 +129,6 @@
     if (data.state && data.state.dice_themes && data.state.dice_themes[state.profile]) {
       state.diceTheme = data.state.dice_themes[state.profile];
       localStorage.setItem("diceTheme", state.diceTheme);
-      const diceSelect = document.getElementById("dice_theme");
-      if (diceSelect) diceSelect.value = state.diceTheme;
     }
 
     const profileSelection = document.getElementById("profile_selection");
@@ -120,22 +148,19 @@
       if (exitLobbyBtn) exitLobbyBtn.disabled = isReady;
     }
 
+    const lobbyVoteControls = document.getElementById("lobby_vote_controls");
+    const gameInfo = document.getElementById("game_info");
     if (data.state && data.state.started) {
-      const modeControls = document.getElementById("mode_controls");
-      if (modeControls) modeControls.style.display = "none";
+      if (lobbyVoteControls) lobbyVoteControls.style.display = "none";
+      if (gameInfo) gameInfo.style.display = "block";
       const selectedMode = document.getElementById("selected_mode");
       if (selectedMode) selectedMode.textContent = data.state.bidding_mode;
       const selectedGatling = document.getElementById("selected_gatling");
       if (selectedGatling) selectedGatling.textContent = data.state.gatling ? "On" : "Off";
     } else {
-      const modeControls = document.getElementById("mode_controls");
-      if (modeControls) modeControls.style.display = data.is_creator ? "block" : "none";
-      const selectedMode = document.getElementById("selected_mode");
-      if (selectedMode) selectedMode.textContent = (data.state && data.state.bidding_mode) || "None";
-      const selectedGatling = document.getElementById("selected_gatling");
-      if (selectedGatling) selectedGatling.textContent = data.state && data.state.gatling ? "On" : "Off";
-      const toggle = document.getElementById("gatling");
-      if (toggle) toggle.checked = !!(data.state && data.state.gatling);
+      if (lobbyVoteControls) lobbyVoteControls.style.display = "block";
+      if (gameInfo) gameInfo.style.display = "none";
+      applyVoteUpdate(data.vote_update);
     }
   });
 
@@ -161,9 +186,18 @@
     }
     const exitLobbyBtn = document.getElementById("action_exit_lobby");
     if (exitLobbyBtn) exitLobbyBtn.disabled = false;
+
+    const lobbyVoteControls = document.getElementById("lobby_vote_controls");
+    if (lobbyVoteControls) lobbyVoteControls.style.display = "block";
+    const gameInfo = document.getElementById("game_info");
+    if (gameInfo) gameInfo.style.display = "none";
+
+    applyVoteUpdate(data.vote_update);
   });
 
   window.ready = ready;
   window.notReady = notReady;
   window.exitLobby = exitLobby;
+  window.voteMode = voteMode;
+  window.voteGatling = voteGatling;
 })();

@@ -42,10 +42,10 @@
     if (logEl) {
       logEl.textContent = "";
     }
-    const modeControls = document.getElementById("mode_controls");
-    if (modeControls) {
-      modeControls.style.display = "none";
-    }
+    const lobbyVoteControls = document.getElementById("lobby_vote_controls");
+    if (lobbyVoteControls) lobbyVoteControls.style.display = "none";
+    const gameInfo = document.getElementById("game_info");
+    if (gameInfo) gameInfo.style.display = "block";
     state.playerStatuses = {};
 
     const turnEl = document.getElementById("turn");
@@ -1053,10 +1053,8 @@
       actionReady.onclick = window.ready;
     }
 
-    const modeControls = document.getElementById("mode_controls");
-    if (modeControls) {
-      modeControls.style.display = data.is_creator ? "block" : "none";
-    }
+    const gameInfoEl = document.getElementById("game_info");
+    if (gameInfoEl) gameInfoEl.style.display = "none";
 
     const selectedMode = document.getElementById("selected_mode");
     if (selectedMode) {
