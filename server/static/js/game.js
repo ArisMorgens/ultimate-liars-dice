@@ -1,6 +1,15 @@
 (function () {
   const { socket, state, helpers, game } = window.App;
 
+  const _sounds = {};
+  function playSound(name) {
+    if (!_sounds[name]) {
+      _sounds[name] = new Audio(`/static/assets/sounds/${name}.mp3`);
+    }
+    _sounds[name].currentTime = 0;
+    _sounds[name].play().catch(() => {});
+  }
+
   const rematchModal = document.getElementById("rematch_modal");
   const rematchYesButton = document.getElementById("rematch_yes");
 
@@ -185,6 +194,17 @@
 
     state.lastState = data;
 
+    // Preload profile images into the browser cache on first receipt
+    if (data.profile_images) {
+      Object.values(data.profile_images).forEach((url) => {
+        if (url && !state._preloadedImages) state._preloadedImages = {};
+        if (url && !state._preloadedImages[url]) {
+          state._preloadedImages[url] = true;
+          new Image().src = url;
+        }
+      });
+    }
+
     const wildNote = document.getElementById("wild_note");
     if (wildNote) {
       wildNote.textContent = data.gatling ? "(Wild dice: Follow bidding sequence)" : "";
@@ -362,6 +382,7 @@
 
       cell.addEventListener("click", () => {
         if (!isInvalidBid && canInteract) {
+          playSound("pop_sound");
           const key = `${entry.count}-${entry.isStar ? "1" : "0"}`;
           const wasActive = state.activePickerKey === key;
           
@@ -435,6 +456,7 @@
 
           choice.addEventListener("click", (event) => {
             if (!isDiceChoiceDisabled) {
+              playSound("pop_sound");
               event.stopPropagation();
               state.selectedBidValue = v;
               state.activePickerKey = null;
@@ -491,8 +513,9 @@
         e.target.classList.remove("drag-over");
         const dropIndex = parseInt(e.target.dataset.diceIndex);
         if (draggedIndex !== null && draggedIndex !== dropIndex) {
+          playSound("pop_sound");
           // Swap positions in the diceOrder array
-          [state.diceOrder[draggedIndex], state.diceOrder[dropIndex]] = 
+          [state.diceOrder[draggedIndex], state.diceOrder[dropIndex]] =
             [state.diceOrder[dropIndex], state.diceOrder[draggedIndex]];
           
           // Re-render
@@ -517,7 +540,7 @@
       // Prefetch emotes for each profile (cached in state.profileEmotes)
       state.profileEmotes = state.profileEmotes || {};
       if (!state.profileEmotes[name]) {
-        fetch(`/profile_emotes/${encodeURIComponent(name)}?t=${Date.now()}`)
+        fetch(`/profile_emotes/${encodeURIComponent(name)}`)
           .then((res) => (res.ok ? res.json() : {}))
           .then((j) => {
             state.profileEmotes[name] = j || {};
@@ -577,13 +600,17 @@
               return;
             }
 
-            // fetch emotes for this profile (falls back to default on server)
-            let emotes = {};
-            try {
-              const res = await fetch(`/profile_emotes/${encodeURIComponent(name)}`);
-              if (res.ok) emotes = await res.json();
-            } catch (e) {
-              emotes = {};
+            // Use prefetched emotes if available, otherwise wait for the fetch to complete
+            let emotes = state.profileEmotes && state.profileEmotes[name];
+            if (!emotes) {
+              try {
+                const res = await fetch(`/profile_emotes/${encodeURIComponent(name)}`);
+                if (res.ok) emotes = await res.json();
+              } catch (e) {
+                emotes = {};
+              }
+              state.profileEmotes = state.profileEmotes || {};
+              state.profileEmotes[name] = emotes || {};
             }
 
             // Create a radial cloud of up to 4 emote buttons around the profile image
@@ -815,6 +842,7 @@
   }
 
   function roll() {
+    playSound("rolling_dice");
     socket.emit("roll");
   }
 

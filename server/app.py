@@ -1,5 +1,6 @@
-from flask import Flask, render_template, request, Response, send_file
+from flask import Flask, render_template, request, Response, send_file, make_response
 from flask_socketio import SocketIO, emit
+from flask_compress import Compress
 import random
 import os
 import sys
@@ -15,6 +16,8 @@ DEFAULT_CELEBRATION_PATH = os.path.join(BASE_DIR, "static", "assets", "celebrati
 from server.game.state import GameState
 
 app = Flask(__name__)
+app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 31536000  # cache static assets for 1 year
+Compress(app)
 socketio = SocketIO(app, cors_allowed_origins="*")
 
 game = GameState()
@@ -164,7 +167,9 @@ def profile_emotes(profile_name):
                 emotes = json.load(f)
     except Exception:
         emotes = {}
-    return emotes, 200
+    resp = make_response(emotes, 200)
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
 
 
 def apply_svg_color(svg_content, color):

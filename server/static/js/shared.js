@@ -50,7 +50,7 @@
     App.state.playerToken = localStorage.getItem("playerToken");
     if (!App.state.playerToken) {
       App.state.playerToken =
-        "player_" + Date.now() + "_" + Math.random().toString(36).substr(2, 9);
+        "player_" + Date.now() + "_" + Math.random().toString(36).substring(2, 11);
       localStorage.setItem("playerToken", App.state.playerToken);
     }
   }
@@ -138,4 +138,12 @@
   App.socket.on("error", (data) => {
     alert(data.msg);
   });
+
+  // Preload dice images for the current theme so they're cached before the first roll.
+  (function () {
+    const theme = localStorage.getItem("diceTheme") || "default";
+    ["1", "2", "3", "4", "5", "star", "?"].forEach(function (v) {
+      new Image().src = `/static/assets/dice/${theme}/${v}.png`;
+    });
+  })();
 })();
