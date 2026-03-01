@@ -129,7 +129,9 @@
   function renderState(data) {
     if (!data) return;
 
+    const isEliminated = state.profile && data.dice_counts && data.dice_counts[state.profile] === 0;
     if (data.phase === "roll" && data.has_rolled && state.showingRevealedDice) {
+      // Active player has rolled — clear revealed dice and show ? for the new round
       state.showingRevealedDice = false;
       state.revealedDice = {};
       state.revealedLosses = {};
@@ -137,6 +139,13 @@
       if (logEl && !logEl.textContent.includes("Game starts in")) {
         logEl.textContent = "";
       }
+    }
+    if (data.phase === "bidding" && isEliminated && state.showingRevealedDice) {
+      // Eliminated spectator: once all active players have rolled (bidding starts),
+      // switch from the previous round's revealed dice to ? dice
+      state.showingRevealedDice = false;
+      state.revealedDice = {};
+      state.revealedLosses = {};
     }
 
     helpers.updateTurnDisplay(data.current_turn);
@@ -522,6 +531,20 @@
       }
       const status = state.playerStatuses[name] ? state.playerStatuses[name] : "";
       const label = name;
+      // Show eliminated styling permanently once a player is out, EXCEPT during
+      // the specific reveal where they were eliminated (so they appear normal while
+      // their dice are still being shown alongside the other players').
+      const justEliminated = state.showingRevealedDice &&
+        state.justEliminatedNames && state.justEliminatedNames.has(name);
+      const isPlayerEliminated =
+        !justEliminated &&
+        state.lastState &&
+        state.lastState.started &&
+        state.lastState.dice_counts &&
+        state.lastState.dice_counts[name] === 0;
+      if (isPlayerEliminated) {
+        pill.classList.add("eliminated");
+      }
 
       const profileImage = state.lastState && state.lastState.profile_images && state.lastState.profile_images[name];
       if (profileImage) {
@@ -615,10 +638,12 @@
       labelSpan.textContent = label;
       pill.appendChild(labelSpan);
 
-      // Render status under the name (e.g., ready / not ready / disconnected)
+      // Render status under the name (e.g., ready / not ready / disconnected / eliminated)
       const statusText = (status || "").toString().trim();
       let cleanStatus = "";
-      if (statusText) {
+      if (isPlayerEliminated) {
+        cleanStatus = "Eliminated";
+      } else if (statusText) {
         // statusText may be like " (ready)" or "(disconnected)"; strip surrounding parens
         let s = statusText;
         if (s.startsWith("(" ) && s.endsWith(")")) {
@@ -628,9 +653,11 @@
       }
       const statusEl = document.createElement("div");
       statusEl.className = "player-status";
-      statusEl.textContent = cleanStatus;
+      // Always put a character so the element has consistent line-height.
+      // Use a non-breaking space as placeholder when there's no real status.
+      statusEl.textContent = cleanStatus || "\u00A0";
       if (!cleanStatus) {
-        statusEl.style.display = "none";
+        statusEl.style.visibility = "hidden";
       }
       pill.appendChild(statusEl);
 
@@ -661,33 +688,31 @@
       }
       pill.appendChild(bidDiv);
 
-      const diceStr = allDice[name] ? helpers.formatDice(allDice[name], lossMap[name], themeMap[name]) : "";
+      // Treat an empty array from allDice (eliminated player during reveal) the same as no dice
+      const revealedDice = allDice[name] && allDice[name].length > 0 ? allDice[name] : null;
+      const diceStr = revealedDice ? helpers.formatDice(revealedDice, lossMap[name], themeMap[name]) : "";
+      const diceCount =
+        !diceStr && state.lastState && state.lastState.dice_counts && state.lastState.dice_counts[name]
+          ? state.lastState.dice_counts[name]
+          : 0;
+      // Always append a dice-row so the pill height stays consistent regardless of dice count
+      const diceRow = document.createElement("div");
+      diceRow.className = "dice-row";
       if (diceStr) {
-        const diceRow = document.createElement("div");
-        diceRow.className = "dice-row";
         diceRow.innerHTML = diceStr;
-        pill.appendChild(diceRow);
-      } else {
-        const diceCount =
-          state.lastState && state.lastState.dice_counts && state.lastState.dice_counts[name]
-            ? state.lastState.dice_counts[name]
-            : 0;
-        if (diceCount > 0) {
-          const diceRow = document.createElement("div");
-          diceRow.className = "dice-row";
-          const theme =
-            (state.lastState && state.lastState.dice_themes && state.lastState.dice_themes[name]) ||
-            state.diceTheme;
-          for (let i = 0; i < diceCount; i++) {
-            const img = document.createElement("img");
-            img.className = "dice-img";
-            img.alt = "?";
-            img.src = `/static/assets/dice/${theme}/%3F.png`;
-            diceRow.appendChild(img);
-          }
-          pill.appendChild(diceRow);
+      } else if (diceCount > 0) {
+        const theme =
+          (state.lastState && state.lastState.dice_themes && state.lastState.dice_themes[name]) ||
+          state.diceTheme;
+        for (let i = 0; i < diceCount; i++) {
+          const img = document.createElement("img");
+          img.className = "dice-img";
+          img.alt = "?";
+          img.src = `/static/assets/dice/${theme}/%3F.png`;
+          diceRow.appendChild(img);
         }
       }
+      pill.appendChild(diceRow);
 
       tableTop.appendChild(pill);
     });
@@ -801,6 +826,7 @@
 
     if (data.all_dice && state.lastState) {
       state.showingRevealedDice = true;
+      state.justEliminatedNames = new Set(data.eliminated || []);
       state.revealedDice = { ...data.all_dice };
       state.revealedLosses = { ...(data.losses || {}) };
       const displayPlayers = state.lastState.all_players ? state.lastState.all_players : state.lastState.players;

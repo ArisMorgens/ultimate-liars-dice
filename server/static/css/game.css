@@ -106,6 +106,16 @@
   background: #e6f7ec;
 }
 
+.player-pill.eliminated {
+  opacity: 0.6;
+  filter: grayscale(40%);
+}
+
+.player-pill.eliminated .player-status {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
 .your-dice-container {
   display: flex;
   flex-direction: column;
