@@ -41,6 +41,8 @@
       diceTheme: localStorage.getItem("diceTheme") || "default",
       isGameOver: false,
       diceOrder: [], // Custom order for player's own dice
+      soundVolume: parseFloat(localStorage.getItem('soundVolume') || '0.8'),
+      videoVolume: parseFloat(localStorage.getItem('videoVolume') || '0.8'),
     },
     helpers: {},
     game: {},
@@ -56,6 +58,49 @@
   }
 
   initializePlayerToken();
+
+  // Wire up volume control widget
+  (function () {
+    var widget   = document.getElementById('vol_widget');
+    var toggle   = document.getElementById('vol_toggle');
+    var sfxSlider   = document.getElementById('vol_sfx');
+    var videoSlider = document.getElementById('vol_video');
+    if (!widget || !toggle || !sfxSlider || !videoSlider) return;
+
+    sfxSlider.value   = Math.round(App.state.soundVolume * 100);
+    videoSlider.value = Math.round(App.state.videoVolume * 100);
+
+    // Track whether the last mousedown started inside the widget, so dragging a
+    // slider handle outside the widget boundary doesn't accidentally close the panel.
+    var _dragStartedInside = false;
+    widget.addEventListener('mousedown', function () { _dragStartedInside = true; });
+    document.addEventListener('mouseup',  function () { _dragStartedInside = false; });
+
+    toggle.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var isOpen = widget.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', String(isOpen));
+    });
+
+    document.addEventListener('click', function (e) {
+      if (_dragStartedInside || widget.contains(e.target)) return;
+      widget.classList.remove('open');
+      toggle.setAttribute('aria-expanded', 'false');
+    });
+
+    sfxSlider.addEventListener('input', function () {
+      App.state.soundVolume = Number(sfxSlider.value) / 100;
+      localStorage.setItem('soundVolume', App.state.soundVolume);
+    });
+
+    videoSlider.addEventListener('input', function () {
+      App.state.videoVolume = Number(videoSlider.value) / 100;
+      localStorage.setItem('videoVolume', App.state.videoVolume);
+      // Apply immediately if a celebration video is already playing
+      var video = document.getElementById('celebration_video');
+      if (video) video.volume = App.state.videoVolume;
+    });
+  })();
 
   App.helpers.you = function you(name) {
     return name === App.state.profile ? "You" : name;

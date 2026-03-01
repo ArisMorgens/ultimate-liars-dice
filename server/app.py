@@ -23,6 +23,19 @@ socketio = SocketIO(app, cors_allowed_origins="*")
 game = GameState()
 
 
+@app.context_processor
+def inject_vs():
+    """Expose vs() to templates: appends file mtime as ?v=... for cache-busting."""
+    def vs(filename):
+        filepath = os.path.join(BASE_DIR, "static", filename)
+        try:
+            mtime = int(os.path.getmtime(filepath))
+        except OSError:
+            mtime = 0
+        return f"/static/{filename}?v={mtime}"
+    return {"vs": vs}
+
+
 def get_available_dice_sets():
     dice_root = os.path.join(BASE_DIR, "static", "assets", "dice")
     if not os.path.isdir(dice_root):

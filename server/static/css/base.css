@@ -107,3 +107,85 @@ h1 {
     justify-content: center;
     align-items: center;
 }
+
+/* ---- Volume control widget ---- */
+#vol_widget {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  font-family: Arial, sans-serif;
+}
+
+.vol-toggle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid #e5e7eb;
+  background: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10);
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.vol-toggle:hover,
+#vol_widget.open .vol-toggle {
+  border-color: #93c5fd;
+  color: #2563eb;
+  background: #eff6ff;
+}
+
+.vol-panel {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  background: #fff;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 10px 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  min-width: 168px;
+}
+
+#vol_widget.open .vol-panel {
+  display: flex;
+}
+
+.vol-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.vol-icon {
+  flex-shrink: 0;
+  color: #9ca3af;
+}
+
+.vol-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b7280;
+  width: 30px;
+  flex-shrink: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.vol-slider {
+  flex: 1;
+  height: 4px;
+  accent-color: #2563eb;
+  cursor: pointer;
+  min-width: 0;
+}

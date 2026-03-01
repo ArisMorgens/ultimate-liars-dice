@@ -7,6 +7,8 @@
       _sounds[name] = new Audio(`/static/assets/sounds/${name}.mp3`);
     }
     _sounds[name].currentTime = 0;
+    const sfxEl = document.getElementById("vol_sfx");
+    _sounds[name].volume = sfxEl ? Number(sfxEl.value) / 100 : 0.8;
     _sounds[name].play().catch(() => {});
   }
 
@@ -999,13 +1001,9 @@
       // Set video source if provided
       if (data.celebration_video_url) {
         celebrationVideo.style.display = "block";
-        // Reduce volume for generic celebration videos (stored under /static/assets/celebration/)
         try {
-          if (typeof data.celebration_video_url === "string" && data.celebration_video_url.startsWith("/static/assets/celebration/")) {
-            celebrationVideo.volume = 0.5;
-          } else {
-            celebrationVideo.volume = 1.0;
-          }
+          const vidEl = document.getElementById("vol_video");
+          celebrationVideo.volume = vidEl ? Number(vidEl.value) / 100 : 0.8;
         } catch (e) {
           // Ignore if setting volume is not allowed
         }
