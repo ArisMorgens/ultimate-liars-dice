@@ -1,3 +1,5 @@
+:root { --s: 1; }
+
 html, body {
   height: 100%;
 }
@@ -5,12 +7,17 @@ html, body {
 body {
   font-family: Arial, sans-serif;
   margin: 0;
-  padding: 16px;
+  padding: clamp(8px, 2vw, 16px);
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   position: relative;
   box-sizing: border-box;
+}
+
+h1 {
+  font-size: max(20px, calc(2rem * var(--s)));
+  margin: 0 0 calc(12px * var(--s));
 }
 
 #game_info {
@@ -24,19 +31,19 @@ body {
   justify-content: center;
   align-items: center;
   padding: 12px 0 6px;
-  gap: 16px;
+  gap: calc(16px * var(--s));
 }
 
 .game-message-box {
   width: 100%;
-  max-width: 740px;
-  min-height: 72px;
-  padding: 8px 10px;
+  max-width: calc(740px * var(--s));
+  min-height: calc(72px * var(--s));
+  padding: calc(8px * var(--s)) calc(10px * var(--s));
   border: 1px solid #e5e7eb;
   border-radius: 14px;
   background: #f9fafb;
   font-family: Arial, sans-serif;
-  font-size: 15px;
+  font-size: max(12px, calc(15px * var(--s)));
   color: #374151;
   text-align: center;
   display: flex;
@@ -57,8 +64,8 @@ body {
 }
 
 .dice-img {
-  width: 45px;
-  height: 45px;
+  width: calc(45px * var(--s));
+  height: calc(45px * var(--s));
   image-rendering: auto;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
@@ -95,8 +102,8 @@ body {
 }
 
 #celebration_continue {
-    text-align: center; /* Ensure text is centered */
-    display: inline-flex; /* Adjust alignment */
-    justify-content: center; /* Center text horizontally */
-    align-items: center; /* Center text vertically */
+    text-align: center;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
 }

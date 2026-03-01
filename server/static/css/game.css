@@ -2,29 +2,29 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 16px;
-  margin: 8px 0 12px;
+  gap: calc(16px * var(--s));
+  margin: calc(8px * var(--s)) 0 calc(12px * var(--s));
   flex-wrap: wrap;
 }
 
 .player-pill {
-  width: 160px;
-  min-height: 230px;
-  padding: 10px 12px;
-  border-radius: 12px;
+  width: calc(160px * var(--s));
+  min-height: calc(230px * var(--s));
+  padding: calc(10px * var(--s)) calc(12px * var(--s));
+  border-radius: calc(12px * var(--s));
   background: #f2f2f2;
   border: 1px solid #ddd;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: calc(6px * var(--s));
   justify-content: flex-start;
   position: relative;
 }
 
 .profile-img {
-  width: 64px;
-  height: 64px;
+  width: calc(64px * var(--s));
+  height: calc(64px * var(--s));
   border-radius: 50%;
   object-fit: cover;
   border: 2px solid #ddd;
@@ -33,37 +33,36 @@
 .player-label {
   display: block;
   background: #ffffff;
-  padding: 6px 10px;
+  padding: calc(6px * var(--s)) calc(10px * var(--s));
   border-radius: 8px;
   box-shadow: 0 6px 12px rgba(15, 23, 42, 0.06);
   font-weight: 600;
+  font-size: max(10px, calc(14px * var(--s)));
   color: #111827;
 }
 
 .player-status {
   display: block;
-  font-size: 13px;
+  font-size: max(9px, calc(13px * var(--s)));
   color: #6b7280;
-  margin-top: 8px;
   background: #ffffff;
-  padding: 4px 8px;
+  padding: calc(4px * var(--s)) calc(8px * var(--s));
   border-radius: 6px;
   box-shadow: 0 6px 12px rgba(15, 23, 42, 0.04);
   font-weight: normal;
 }
 
 .player-last-bid {
-  margin-top: 2px;
-  padding: 6px 8px;
+  padding: calc(6px * var(--s)) calc(8px * var(--s));
   border: 1px solid #e5e7eb;
   border-radius: 6px;
   background: #fff;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 14px;
+  gap: calc(6px * var(--s));
+  font-size: max(10px, calc(14px * var(--s)));
   color: #374151;
-  min-height: 26px;
+  min-height: calc(26px * var(--s));
 }
 
 .player-last-bid.is-empty {
@@ -81,8 +80,8 @@
 }
 
 .player-last-bid-dice {
-  width: 26px;
-  height: 26px;
+  width: calc(26px * var(--s));
+  height: calc(26px * var(--s));
 }
 
 @keyframes pulse-border {
@@ -120,11 +119,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--s));
 }
 
 .your-dice-label {
-  font-size: 18px;
+  font-size: max(13px, calc(18px * var(--s)));
   font-weight: 600;
   color: #374151;
 }
@@ -137,18 +136,18 @@
 }
 
 .your-dice-row .dice-img {
-  width: 56px;
-  height: 56px;
+  width: calc(56px * var(--s));
+  height: calc(56px * var(--s));
 }
 
 #table_top .player-pill .dice-row {
-  margin-top: 6px;
+  margin-top: calc(6px * var(--s));
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
+  gap: calc(2px * var(--s));
   justify-content: center;
   align-items: center;
-  min-height: 92px;
+  min-height: calc(92px * var(--s));
   width: 100%;
 }
 
@@ -159,18 +158,18 @@
 
 #bidding_board {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
-  gap: 10px;
-  max-width: 740px;
+  grid-template-columns: repeat(auto-fit, minmax(calc(64px * var(--s)), 1fr));
+  gap: calc(10px * var(--s));
+  max-width: calc(740px * var(--s));
   margin: 0 auto;
 }
 
 .bid-cell {
-  min-height: 92px;
-  padding: 12px 10px;
+  min-height: calc(92px * var(--s));
+  padding: calc(12px * var(--s)) calc(10px * var(--s));
   text-align: center;
   border: 1px solid #ddd;
-  border-radius: 12px;
+  border-radius: calc(12px * var(--s));
   background: #f9fafb;
   cursor: pointer;
   user-select: none;
@@ -178,7 +177,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: calc(6px * var(--s));
   position: relative;
 }
 
@@ -198,14 +197,14 @@
 }
 
 .bid-count {
-  font-size: 18px;
+  font-size: max(12px, calc(18px * var(--s)));
   font-weight: 700;
   color: #111827;
 }
 
 .bid-dice-slot {
-  width: 44px;
-  height: 44px;
+  width: calc(44px * var(--s));
+  height: calc(44px * var(--s));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -215,8 +214,8 @@
 }
 
 .bid-dice-img {
-  width: 36px;
-  height: 36px;
+  width: calc(36px * var(--s));
+  height: calc(36px * var(--s));
 }
 
 .dice-picker {
@@ -246,23 +245,22 @@
 .action-bar {
   position: sticky;
   bottom: 0;
-  margin-top: 12px;
+  margin-top: calc(12px * var(--s));
   margin-left: auto;
   margin-right: auto;
-  padding: 8px 10px;
+  padding: calc(8px * var(--s)) calc(10px * var(--s));
   background: #f9fafb;
   border: 1px solid #e5e7eb;
-  border-radius: 14px;
+  border-radius: calc(14px * var(--s));
   box-shadow: 0 6px 12px rgba(15, 23, 42, 0.08);
   z-index: 5;
-  display: none;
-  min-height: 72px;
+  min-height: calc(72px * var(--s));
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
-  max-width: 740px;
+  max-width: calc(740px * var(--s));
 }
 
 body.in-game .action-bar {
@@ -359,7 +357,7 @@ body.modal-open .action-bar {
   display: flex;
   align-items: center;
   justify-content: center;
-  pointer-events: none; /* let clicks go to buttons only */
+  pointer-events: none;
   z-index: 80;
 }
 .emote-cloud.radial {
@@ -431,18 +429,18 @@ body.game-over .action-bar {
 .action-buttons {
   display: flex;
   justify-content: center;
-  gap: 12px;
+  gap: calc(12px * var(--s));
   width: 100%;
 }
 
 .action-button {
-  padding: 12px 18px;
-  font-size: 16px;
+  padding: calc(12px * var(--s)) calc(18px * var(--s));
+  font-size: max(13px, calc(16px * var(--s)));
   font-weight: 700;
-  border-radius: 12px;
+  border-radius: calc(12px * var(--s));
   border: 2px solid transparent;
   cursor: pointer;
-  min-width: 140px;
+  min-width: calc(140px * var(--s));
   transition: all 0.1s cubic-bezier(0.34, 1.56, 0.64, 1);
   position: relative;
   overflow: hidden;
@@ -490,20 +488,6 @@ body.game-over .action-bar {
 .action-button.secondary:active:not(:disabled) {
   transform: scale(0.95) translateY(2px);
   box-shadow: 0 2px 5px rgba(148, 163, 184, 0.25);
-}
-
-@media (max-width: 640px) {
-  .action-bar {
-    border-radius: 18px;
-  }
-
-  .action-buttons {
-    flex-direction: column;
-  }
-
-  .action-button {
-    width: 100%;
-  }
 }
 
 .value-pill {

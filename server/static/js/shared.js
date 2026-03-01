@@ -1,4 +1,13 @@
 (function () {
+  // Fluid scaling: keep --s on <html> so all calc(Xpx * var(--s)) values shrink proportionally.
+  // Natural design width is 820px; below that the whole UI scales down linearly.
+  function _applyScale() {
+    var s = Math.min(1, document.documentElement.clientWidth / 820);
+    document.documentElement.style.setProperty('--s', s.toFixed(4));
+  }
+  _applyScale();
+  window.addEventListener('resize', _applyScale);
+
   const App = (window.App = {
     socket: io(),
     state: {
