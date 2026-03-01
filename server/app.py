@@ -39,9 +39,10 @@ def build_available_profiles_payload():
 
 
 def emit_state_to_all():
-    # Send state to all players in the game, including eliminated ones
+    # Send state to all players in the game, including eliminated ones and spectators
     players_to_notify = game.all_game_players if game.all_game_players else game.players
-    for token in players_to_notify:
+    all_to_notify = list(players_to_notify) + [t for t in game.spectators if t not in players_to_notify]
+    for token in all_to_notify:
         sid = game.token_to_sid.get(token)
         if not sid:
             continue
@@ -350,6 +351,23 @@ def join_profile(data):
         if not success:
             emit("error", {"msg": "Profile already taken"})
             return
+        # If the game is already running, make this player a spectator instead
+        if game.started:
+            game.spectators.append(token)
+            if not hasattr(game, "custom_profile_base"):
+                game.custom_profile_base = {}
+            game.custom_profile_base[profile_name] = base_profile
+            game.connected_tokens.add(token)
+            game.token_dice_theme[token] = data.get("dice_theme") or "default"
+            emit("reconnect_state", {
+                "state": game.build_player_state(token),
+                "profile": profile_name,
+                "token": token,
+                "is_ready": False,
+                "vote_update": build_vote_update(),
+            }, room=sid)
+            emit_state_to_all()
+            return
         # Add to players list
         game.players.append(token)
         # Store base_profile for image lookup
@@ -383,7 +401,7 @@ def join_profile(data):
         player_profile = game.token_to_profile.get(t, "Unknown")
         is_connected = t in game.connected_tokens
         is_ready = t in game.ready
-        
+
         status = []
         if not is_connected:
             status.append("disconnected")
@@ -391,12 +409,21 @@ def join_profile(data):
             status.append("ready")
         elif not game.started and not is_ready:
             status.append("not ready")
-        
+
         player_states.append({
             "name": player_profile,
             "connected": is_connected,
             "ready": is_ready,
             "status": " (" + ", ".join(status) + ")" if status else ""
+        })
+    for t in game.spectators:
+        player_profile = game.token_to_profile.get(t, "Unknown")
+        is_connected = t in game.connected_tokens
+        player_states.append({
+            "name": player_profile,
+            "connected": is_connected,
+            "ready": False,
+            "status": " (spectating)"
         })
     base_profiles = getattr(game, "custom_profile_base", {})
     socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")

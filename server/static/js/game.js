@@ -93,6 +93,11 @@
       return;
     }
 
+    if (stateData.is_spectator) {
+      // Spectators can only watch — no action buttons shown
+      return;
+    }
+
     if (stateData.game_over || state.isGameOver) {
       document.body.classList.add("game-over");
       return;
@@ -230,6 +235,7 @@
       state.showingRevealedDice ? state.revealedLosses : {},
       themeMap
     );
+    renderSpectators(data.spectators || [], data.profile_images || {});
     renderBiddingBoard(data);
   }
 
@@ -756,6 +762,38 @@
         yourDiceLabel.style.display = "none";
       }
     }
+  }
+
+  function renderSpectators(spectators, profileImages) {
+    const area = document.getElementById("spectator_area");
+    if (!area) return;
+    area.innerHTML = "";
+    if (!spectators || spectators.length === 0) return;
+
+    const label = document.createElement("div");
+    label.className = "spectator-label";
+    label.textContent = "Watching:";
+    area.appendChild(label);
+
+    const row = document.createElement("div");
+    row.className = "spectator-row";
+    spectators.forEach((name) => {
+      const chip = document.createElement("div");
+      chip.className = "spectator-chip";
+      const imgSrc = profileImages[name];
+      if (imgSrc) {
+        const img = document.createElement("img");
+        img.src = imgSrc;
+        img.alt = name;
+        img.className = "spectator-img";
+        chip.appendChild(img);
+      }
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = state.profile && name === state.profile ? "You" : name;
+      chip.appendChild(nameSpan);
+      row.appendChild(chip);
+    });
+    area.appendChild(row);
   }
 
   function makeBid() {

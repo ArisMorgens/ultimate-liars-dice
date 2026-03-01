@@ -1,12 +1,27 @@
 (function () {
   // Fluid scaling: keep --s on <html> so all calc(Xpx * var(--s)) values shrink proportionally.
-  // Natural design width is 820px; below that the whole UI scales down linearly.
+  // Scale down if either the viewport is narrower than 820px or shorter than the content's natural height.
   function _applyScale() {
-    var s = Math.min(1, document.documentElement.clientWidth / 820);
-    document.documentElement.style.setProperty('--s', s.toFixed(4));
+    var el = document.documentElement;
+    el.style.setProperty('--s', '1');
+    var naturalHeight = document.body.scrollHeight;
+    var s = Math.min(1, el.clientWidth / 820, el.clientHeight / naturalHeight);
+    el.style.setProperty('--s', s.toFixed(4));
   }
   _applyScale();
   window.addEventListener('resize', _applyScale);
+
+  // Re-scale after any DOM change (e.g. bidding board appearing/disappearing), debounced via rAF.
+  var _scalePending = false;
+  new MutationObserver(function () {
+    if (!_scalePending) {
+      _scalePending = true;
+      requestAnimationFrame(function () {
+        _scalePending = false;
+        _applyScale();
+      });
+    }
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
 
   const App = (window.App = {
     socket: io(),

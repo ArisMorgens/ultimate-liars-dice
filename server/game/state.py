@@ -28,6 +28,7 @@ class GameState:
         self.rolled_tokens = set()
         self.rematch_votes = set()
         self.all_game_players = []  # Track all players who were in the game (for rematch voting)
+        self.spectators = []  # Tokens of players who joined while a game was in progress
         self.token_dice_theme = {}  # token -> dice theme
         self.token_last_bid = {}  # token -> (count, value) - track each player's last bid
         self.bids_made_this_round = set()  # token -> tokens that have bid in current round
@@ -244,6 +245,16 @@ class GameState:
                 self.dice[profile] = []
         self.rematch_votes = set()  # Clear rematch votes
         self.all_game_players = []  # Clear the game players list
+        # Move spectators into the lobby so they play in the next game
+        for token in self.spectators:
+            if token not in self.players:
+                self.players.append(token)
+                self.connected_tokens.add(token)
+                self.token_dice_count[token] = 5
+                profile = self.token_to_profile.get(token)
+                if profile:
+                    self.dice[profile] = []
+        self.spectators = []
         # Keep mode_votes and gatling_votes so players' selections persist into the next lobby
 
     def resolve_challenge(self, challenger_token):
@@ -390,5 +401,7 @@ class GameState:
             "gatling": self.settings["gatling"],
             "phase": self.phase,
             "has_rolled": has_rolled,
-            "has_bid_this_round": token in self.bids_made_this_round
+            "has_bid_this_round": token in self.bids_made_this_round,
+            "spectators": [self.get_profile_name(t) for t in self.spectators],
+            "is_spectator": token in self.spectators,
         }
