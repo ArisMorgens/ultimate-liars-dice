@@ -184,6 +184,27 @@
     alert(data.msg);
   });
 
+  (function () {
+    var overlay = document.getElementById("disconnect_overlay");
+    var knownServerId = null;
+
+    App.socket.on("connection_ack", function (data) {
+      if (knownServerId === null) {
+        knownServerId = data.server_id;
+      } else if (data.server_id !== knownServerId) {
+        window.location.reload();
+      }
+    });
+
+    App.socket.on("disconnect", function () {
+      if (overlay) overlay.classList.add("visible");
+    });
+
+    App.socket.on("connect", function () {
+      if (overlay) overlay.classList.remove("visible");
+    });
+  })();
+
   // Preload dice images for the current theme so they're cached before the first roll.
   (function () {
     const theme = localStorage.getItem("diceTheme") || "default";

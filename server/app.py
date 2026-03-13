@@ -21,6 +21,7 @@ Compress(app)
 socketio = SocketIO(app, cors_allowed_origins="*")
 
 game = GameState()
+SERVER_INSTANCE_ID = str(random.randint(100000, 999999))
 
 
 @app.context_processor
@@ -795,7 +796,7 @@ def on_send_emote(data):
 def on_connect():
     sid = request.sid
     game.browsing_sids.add(sid)
-    emit("connection_ack", {"sid": sid})
+    emit("connection_ack", {"sid": sid, "server_id": SERVER_INSTANCE_ID})
 
 
 # ----------------- Disconnect -----------------

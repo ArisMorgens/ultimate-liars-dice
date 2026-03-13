@@ -55,6 +55,42 @@ h1 {
   box-sizing: border-box;
 }
 
+#disconnect_overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  z-index: 9999;
+  align-items: center;
+  justify-content: center;
+}
+
+#disconnect_overlay.visible {
+  display: flex;
+}
+
+.disconnect-card {
+  background: #1f2937;
+  border: 1px solid #374151;
+  border-radius: 16px;
+  padding: 32px 40px;
+  text-align: center;
+  color: #f9fafb;
+  max-width: 340px;
+}
+
+.disconnect-card h2 {
+  margin: 0 0 8px;
+  font-size: 1.3rem;
+  color: #f87171;
+}
+
+.disconnect-card p {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #9ca3af;
+}
+
 .dice-row {
   display: flex;
   gap: 6px;
