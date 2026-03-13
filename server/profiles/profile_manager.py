@@ -98,6 +98,12 @@ class ProfileManager:
             if p.sid == sid:
                 p.sid = None
 
+    def release_profile_by_name(self, name):
+        for p in self.standard_profiles + self.guest_profiles:
+            if p.name == name:
+                p.sid = None
+                return
+
     def create_guest_profile(self):
         name = f"Guest {self.guest_counter}"
         self.guest_counter += 1

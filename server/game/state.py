@@ -89,8 +89,7 @@ class GameState:
     def release_profile(self, token):
         profile = self.token_to_profile.get(token)
         if profile:
-            sid = self.token_to_sid.get(token)
-            self.profile_manager.release_profile(sid)
+            self.profile_manager.release_profile_by_name(profile)
             del self.token_to_profile[token]
             del self.profile_to_token[profile]
         if token in self.token_to_sid:
