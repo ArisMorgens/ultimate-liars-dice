@@ -156,9 +156,9 @@
         logEl.textContent = "";
       }
     }
-    if (data.phase === "bidding" && isEliminated && state.showingRevealedDice) {
-      // Eliminated spectator: once all active players have rolled (bidding starts),
-      // switch from the previous round's revealed dice to ? dice
+    if (data.phase === "bidding" && (isEliminated || data.is_spectator) && state.showingRevealedDice) {
+      // Eliminated players and mid-game spectators: once all active players have rolled
+      // (bidding starts), switch from the previous round's revealed dice to ? dice
       state.showingRevealedDice = false;
       state.revealedDice = {};
       state.revealedLosses = {};
