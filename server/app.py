@@ -109,6 +109,42 @@ def build_vote_update():
     }
 
 
+def build_player_states_payload():
+    player_states = []
+    for t in game.players:
+        player_profile = game.token_to_profile.get(t, "Unknown")
+        is_connected = t in game.connected_tokens
+        is_ready = t in game.ready
+        status = []
+        if not is_connected:
+            status.append("disconnected")
+        elif not game.started and is_ready:
+            status.append("ready")
+        elif not game.started and not is_ready:
+            status.append("not ready")
+        player_states.append({
+            "name": player_profile,
+            "connected": is_connected,
+            "ready": is_ready,
+            "status": " (" + ", ".join(status) + ")" if status else ""
+        })
+    for t in game.spectators:
+        player_profile = game.token_to_profile.get(t, "Unknown")
+        is_connected = t in game.connected_tokens
+        player_states.append({
+            "name": player_profile,
+            "connected": is_connected,
+            "ready": False,
+            "status": " (spectating)"
+        })
+    base_profiles = getattr(game, "custom_profile_base", {})
+    return {
+        "players": player_states,
+        "base_profiles": base_profiles,
+        "browsing_count": len(game.browsing_sids - set(game.sid_to_token.keys())),
+    }
+
+
 # ----------------- Countdown logic -----------------
 def check_start_countdown():
     if game.all_ready() and not game.countdown_active:
@@ -258,26 +294,7 @@ def send_profiles():
         "dice_sets": get_available_dice_sets()
     })
     # Also send current lobby occupants so the profile grid shows who's already picked
-    player_states = []
-    for t in game.players:
-        player_profile = game.token_to_profile.get(t, "Unknown")
-        is_connected = t in game.connected_tokens
-        is_ready = t in game.ready
-        status = []
-        if not is_connected:
-            status.append("disconnected")
-        elif not game.started and is_ready:
-            status.append("ready")
-        elif not game.started and not is_ready:
-            status.append("not ready")
-        player_states.append({
-            "name": player_profile,
-            "connected": is_connected,
-            "ready": is_ready,
-            "status": " (" + ", ".join(status) + ")" if status else ""
-        })
-    base_profiles = getattr(game, "custom_profile_base", {})
-    emit("player_states", {"players": player_states, "base_profiles": base_profiles})
+    emit("player_states", build_player_states_payload())
 
 
 @socketio.on("reconnect_with_token")
@@ -296,6 +313,7 @@ def reconnect_with_token(data):
     # Reconnection: update SID and restore state
     game.update_sid(token, sid)
     game.connected_tokens.add(token)
+    game.browsing_sids.discard(sid)
 
     emit("reconnect_state", {
         "state": game.build_player_state(token),
@@ -306,29 +324,7 @@ def reconnect_with_token(data):
     }, room=sid)
 
     # Broadcast updated player states
-    player_states = []
-    for t in game.players:
-        player_profile = game.token_to_profile.get(t, "Unknown")
-        is_connected = t in game.connected_tokens
-        is_ready = t in game.ready
-
-        status = []
-        if not is_connected:
-            status.append("disconnected")
-        elif not game.started and is_ready:
-            status.append("ready")
-        elif not game.started and not is_ready:
-            status.append("not ready")
-
-        player_states.append({
-            "name": player_profile,
-            "connected": is_connected,
-            "ready": is_ready,
-            "status": " (" + ", ".join(status) + ")" if status else ""
-        })
-    # Also send base profile mapping for frontend cross-out logic
-    base_profiles = getattr(game, "custom_profile_base", {})
-    socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
+    socketio.emit("player_states", build_player_states_payload(), namespace="/")
 
 
 @socketio.on("join_profile")
@@ -376,6 +372,7 @@ def join_profile(data):
                 game.custom_profile_base = {}
             game.custom_profile_base[profile_name] = base_profile
             game.connected_tokens.add(token)
+            game.browsing_sids.discard(sid)
             game.token_dice_theme[token] = data.get("dice_theme") or "default"
             emit("reconnect_state", {
                 "state": game.build_player_state(token),
@@ -412,39 +409,10 @@ def join_profile(data):
 
     # Add token to connected players
     game.connected_tokens.add(token)
+    game.browsing_sids.discard(sid)
 
     # Broadcast player states to all clients
-    player_states = []
-    for t in game.players:
-        player_profile = game.token_to_profile.get(t, "Unknown")
-        is_connected = t in game.connected_tokens
-        is_ready = t in game.ready
-
-        status = []
-        if not is_connected:
-            status.append("disconnected")
-        elif not game.started and is_ready:
-            status.append("ready")
-        elif not game.started and not is_ready:
-            status.append("not ready")
-
-        player_states.append({
-            "name": player_profile,
-            "connected": is_connected,
-            "ready": is_ready,
-            "status": " (" + ", ".join(status) + ")" if status else ""
-        })
-    for t in game.spectators:
-        player_profile = game.token_to_profile.get(t, "Unknown")
-        is_connected = t in game.connected_tokens
-        player_states.append({
-            "name": player_profile,
-            "connected": is_connected,
-            "ready": False,
-            "status": " (spectating)"
-        })
-    base_profiles = getattr(game, "custom_profile_base", {})
-    socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
+    socketio.emit("player_states", build_player_states_payload(), namespace="/")
 
     # Broadcast available profiles
     socketio.emit("available_profiles", {
@@ -485,29 +453,11 @@ def on_leave_lobby():
     game.gatling_votes.pop(token, None)
 
     game.release_profile(token)
+    game.browsing_sids.add(sid)
 
     emit("left_lobby")
 
-    player_states = []
-    for t in game.players:
-        player_profile = game.token_to_profile.get(t, "Unknown")
-        is_connected = t in game.connected_tokens
-        is_ready = t in game.ready
-        status = []
-        if not is_connected:
-            status.append("disconnected")
-        elif not game.started and is_ready:
-            status.append("ready")
-        elif not game.started and not is_ready:
-            status.append("not ready")
-        player_states.append({
-            "name": player_profile,
-            "connected": is_connected,
-            "ready": is_ready,
-            "status": " (" + ", ".join(status) + ")" if status else ""
-        })
-    base_profiles = getattr(game, "custom_profile_base", {})
-    socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
+    socketio.emit("player_states", build_player_states_payload(), namespace="/")
     socketio.emit("available_profiles", {
         "profiles": build_available_profiles_payload(),
         "dice_sets": get_available_dice_sets()
@@ -524,31 +474,7 @@ def on_ready():
         return
     
     game.ready.add(token)
-    
-    # Broadcast updated player states
-    player_states = []
-    for t in game.players:
-        player_profile = game.token_to_profile.get(t, "Unknown")
-        is_connected = t in game.connected_tokens
-        is_ready = t in game.ready
-        
-        status = []
-        if not is_connected:
-            status.append("disconnected")
-        elif not game.started and is_ready:
-            status.append("ready")
-        elif not game.started and not is_ready:
-            status.append("not ready")
-        
-        player_states.append({
-            "name": player_profile,
-            "connected": is_connected,
-            "ready": is_ready,
-            "status": " (" + ", ".join(status) + ")" if status else ""
-        })
-    base_profiles = getattr(game, "custom_profile_base", {})
-    socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
-    
+    socketio.emit("player_states", build_player_states_payload(), namespace="/")
     check_start_countdown()
 
 
@@ -561,31 +487,8 @@ def on_not_ready():
         return
     
     game.ready.discard(token)
-    
-    # Broadcast updated player states
-    player_states = []
-    for t in game.players:
-        player_profile = game.token_to_profile.get(t, "Unknown")
-        is_connected = t in game.connected_tokens
-        is_ready = t in game.ready
-        
-        status = []
-        if not is_connected:
-            status.append("disconnected")
-        elif not game.started and is_ready:
-            status.append("ready")
-        elif not game.started and not is_ready:
-            status.append("not ready")
-        
-        player_states.append({
-            "name": player_profile,
-            "connected": is_connected,
-            "ready": is_ready,
-            "status": " (" + ", ".join(status) + ")" if status else ""
-        })
-    base_profiles = getattr(game, "custom_profile_base", {})
-    socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
-    
+    socketio.emit("player_states", build_player_states_payload(), namespace="/")
+
     if game.countdown_active:
         game.countdown_active = False
         socketio.emit("countdown_stopped", namespace="/")
@@ -774,64 +677,21 @@ def on_rematch_accept():
         # Reset game state to lobby
         game.reset_for_rematch()
         
-        # Build player states for lobby view
-        player_states = []
-        for t in game.players:
-            player_profile = game.token_to_profile.get(t, "Unknown")
-            is_connected = t in game.connected_tokens
-            is_ready = t in game.ready  # Should be False for all
-            
-            status = []
-            if not is_connected:
-                status.append("disconnected")
-            elif not game.started and is_ready:
-                status.append("ready")
-            elif not game.started and not is_ready:
-                status.append("not ready")
-            
-            player_states.append({
-                "name": player_profile,
-                "connected": is_connected,
-                "ready": is_ready,
-                "status": " (" + ", ".join(status) + ")" if status else ""
-            })
-        
         # Broadcast rematch reset to all players
+        ps_payload = build_player_states_payload()
         vote_update = build_vote_update()
         for player_token in game.players:
             player_sid = game.token_to_sid.get(player_token)
             if player_sid:
                 socketio.emit("rematch_reset", {
-                    "players": player_states,
+                    "players": ps_payload["players"],
                     "bidding_mode": game.settings["bidding_mode"],
                     "gatling": game.settings["gatling"],
                     "vote_update": vote_update
                 }, room=player_sid, namespace="/")
 
-        player_states = []
-        for t in game.players:
-            player_profile = game.token_to_profile.get(t, "Unknown")
-            is_connected = t in game.connected_tokens
-            is_ready = t in game.ready
-
-            status = []
-            if not is_connected:
-                status.append("disconnected")
-            elif not game.started and is_ready:
-                status.append("ready")
-            elif not game.started and not is_ready:
-                status.append("not ready")
-
-            player_states.append({
-                "name": player_profile,
-                "connected": is_connected,
-                "ready": is_ready,
-                "status": " (" + ", ".join(status) + ")" if status else ""
-            })
-
-        base_profiles = getattr(game, "custom_profile_base", {})
-        socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
-        socketio.emit("vote_update", build_vote_update(), namespace="/")
+        socketio.emit("player_states", ps_payload, namespace="/")
+        socketio.emit("vote_update", vote_update, namespace="/")
         emit_state_to_all()
 
 
@@ -934,8 +794,7 @@ def on_send_emote(data):
 @socketio.on("connect")
 def on_connect():
     sid = request.sid
-    # Don't add to connected_tokens yet - wait for join_profile
-    # Inform the new player of their current state
+    game.browsing_sids.add(sid)
     emit("connection_ack", {"sid": sid})
 
 
@@ -944,35 +803,13 @@ def on_connect():
 def on_disconnect():
     sid = request.sid
     token = game.sid_to_token.get(sid)
-    
+    game.browsing_sids.discard(sid)
+
     if token:
         game.connected_tokens.discard(token)
         del game.sid_to_token[sid]
 
-        # Build and broadcast updated player states
-        player_states = []
-        for t in game.players:
-            player_profile = game.token_to_profile.get(t, "Unknown")
-            is_connected = t in game.connected_tokens
-            is_ready = t in game.ready
-            
-            status = []
-            if not is_connected:
-                status.append("disconnected")
-            elif not game.started and is_ready:
-                status.append("ready")
-            elif not game.started and not is_ready:
-                status.append("not ready")
-            
-            player_states.append({
-                "name": player_profile,
-                "connected": is_connected,
-                "ready": is_ready,
-                "status": " (" + ", ".join(status) + ")" if status else ""
-            })
-
-        base_profiles = getattr(game, "custom_profile_base", {})
-        socketio.emit("player_states", {"players": player_states, "base_profiles": base_profiles}, namespace="/")
+        socketio.emit("player_states", build_player_states_payload(), namespace="/")
         emit_state_to_all()
 
 

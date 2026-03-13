@@ -194,6 +194,8 @@
       selectedProfile = null;
       updateJoinButton();
     }
+    const lobbyCount = document.getElementById("lobby_count");
+    if (lobbyCount) lobbyCount.textContent = (data.players || []).length;
   });
 
   socket.on("no_profile", () => {

@@ -34,6 +34,7 @@ class GameState:
         self.bids_made_this_round = set()  # token -> tokens that have bid in current round
         self.mode_votes = {}  # token -> "standard" | "increase_count_only"
         self.gatling_votes = {}  # token -> True | False
+        self.browsing_sids = set()  # SIDs on the profile selection screen (not yet joined)
 
     def tally_votes(self):
         """Reset settings to defaults (used when vote dicts are empty, e.g. after rematch)."""

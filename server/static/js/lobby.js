@@ -103,11 +103,13 @@
     (data.players || []).forEach((p) => {
       state.playerStatuses[p.name] = p.status || "";
     });
-    if (game.renderPlayers && state.lastState) {
-      const displayPlayers = state.lastState.all_players || state.lastState.players || [];
+    if (game.renderPlayers && state.lastState && !state.lastState.started) {
+      const displayPlayers = (data.players || []).map(p => p.name);
       const themeMap = state.lastState.dice_themes || {};
       game.renderPlayers(displayPlayers, state.lastState.current_turn, {}, {}, themeMap);
     }
+    const browsingEl = document.getElementById("browsing_count");
+    if (browsingEl) browsingEl.textContent = data.browsing_count ?? 0;
   });
 
   socket.on("countdown", (data) => {
@@ -149,9 +151,11 @@
     }
 
     const lobbyVoteControls = document.getElementById("lobby_vote_controls");
+    const browsingDisplay = document.getElementById("browsing_count_display");
     const gameInfo = document.getElementById("game_info");
     if (data.state && data.state.started) {
       if (lobbyVoteControls) lobbyVoteControls.style.display = "none";
+      if (browsingDisplay) browsingDisplay.style.display = "none";
       if (gameInfo) gameInfo.style.display = "block";
       const selectedMode = document.getElementById("selected_mode");
       if (selectedMode) selectedMode.textContent = data.state.bidding_mode;
@@ -159,6 +163,7 @@
       if (selectedGatling) selectedGatling.textContent = data.state.gatling ? "On" : "Off";
     } else {
       if (lobbyVoteControls) lobbyVoteControls.style.display = "block";
+      if (browsingDisplay) browsingDisplay.style.display = "block";
       if (gameInfo) gameInfo.style.display = "none";
       applyVoteUpdate(data.vote_update);
     }
@@ -189,6 +194,8 @@
 
     const lobbyVoteControls = document.getElementById("lobby_vote_controls");
     if (lobbyVoteControls) lobbyVoteControls.style.display = "block";
+    const browsingDisplay = document.getElementById("browsing_count_display");
+    if (browsingDisplay) browsingDisplay.style.display = "block";
     const gameInfo = document.getElementById("game_info");
     if (gameInfo) gameInfo.style.display = "none";
 
