@@ -110,9 +110,6 @@ class GameState:
             self.players.append(token)
         self.connected_tokens.add(token)
 
-    def remove_player(self, token):
-        self.connected_tokens.discard(token)
-
     def roll_dice(self, token, n=5):
         profile = self.token_to_profile.get(token)
         if profile:

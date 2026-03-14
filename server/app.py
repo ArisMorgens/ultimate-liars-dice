@@ -1,6 +1,7 @@
-from flask import Flask, render_template, request, Response, send_file, make_response
+from flask import Flask, render_template, request, Response, send_file, jsonify
 from flask_socketio import SocketIO, emit
 from flask_compress import Compress
+import json
 import random
 import os
 import sys
@@ -202,22 +203,16 @@ def profile_emotes(profile_name):
     try:
         if os.path.exists(custom_emotes):
             with open(custom_emotes, "r", encoding="utf-8") as f:
-                import json
-
                 emotes = json.load(f)
         elif os.path.exists(custom_index):
             with open(custom_index, "r", encoding="utf-8") as f:
-                import json
-
                 emotes = json.load(f)
         elif os.path.exists(default_path):
             with open(default_path, "r", encoding="utf-8") as f:
-                import json
-
                 emotes = json.load(f)
     except Exception:
         emotes = {}
-    resp = make_response(emotes, 200)
+    resp = jsonify(emotes)
     resp.headers["Cache-Control"] = "public, max-age=3600"
     return resp
 
@@ -329,7 +324,6 @@ def reconnect_with_token(data):
 
 
 @socketio.on("join_profile")
-
 def join_profile(data):
     sid = request.sid
     profile_name = data.get("profile")
@@ -766,8 +760,6 @@ def on_send_emote(data):
     default_path = os.path.join(BASE_DIR, "static", "assets", "emotes", "index.json")
     emotes = {}
     try:
-        import json
-
         if os.path.exists(custom_emotes):
             with open(custom_emotes, "r", encoding="utf-8") as f:
                 emotes = json.load(f)
