@@ -285,6 +285,7 @@ def list_celebration_videos():
 # ----------------- Socket Events -----------------
 @socketio.on("request_profiles")
 def send_profiles():
+    game.browsing_sids.add(request.sid)
     emit("available_profiles", {
         "profiles": build_available_profiles_payload(),
         "dice_sets": get_available_dice_sets()
@@ -787,7 +788,6 @@ def on_send_emote(data):
 @socketio.on("connect")
 def on_connect():
     sid = request.sid
-    game.browsing_sids.add(sid)
     emit("connection_ack", {"sid": sid, "server_id": SERVER_INSTANCE_ID})
 
 
