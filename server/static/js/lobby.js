@@ -2,8 +2,18 @@
 (function () {
   const { socket, state, game } = window.App;
 
+  const MSG_VOTE    = "Vote for settings above";
+  const MSG_WAITING = "Waiting for other players to be ready…";
+  const MSG_READY     = "Click Ready when set";
+
+  function setLog(text) {
+    const logEl = document.getElementById("log");
+    if (logEl) logEl.textContent = text;
+  }
+
   function ready() {
     socket.emit("ready");
+    state.isReady = true;
     const actionReady = document.getElementById("action_ready");
     if (actionReady) {
       actionReady.textContent = "Not Ready";
@@ -11,10 +21,12 @@
     }
     const exitLobbyBtn = document.getElementById("action_exit_lobby");
     if (exitLobbyBtn) exitLobbyBtn.disabled = true;
+    setLog(MSG_WAITING);
   }
 
   function notReady() {
     socket.emit("not_ready");
+    state.isReady = false;
     const actionReady = document.getElementById("action_ready");
     if (actionReady) {
       actionReady.textContent = "Ready";
@@ -22,6 +34,9 @@
     }
     const exitLobbyBtn = document.getElementById("action_exit_lobby");
     if (exitLobbyBtn) exitLobbyBtn.disabled = false;
+    setLog(state.countdownActive
+      ? "Countdown stopped — " + MSG_READY
+      : MSG_VOTE + " · " + MSG_READY);
   }
 
   function exitLobby() {
@@ -113,13 +128,16 @@
   });
 
   socket.on("countdown", (data) => {
-    const logEl = document.getElementById("log");
-    if (logEl) logEl.textContent = "Game starts in " + data.remaining + "...";
+    state.countdownActive = true;
+    if (state.isReady) {
+      setLog("Game starts in " + data.remaining + "…");
+    }
   });
 
   socket.on("countdown_stopped", () => {
-    const logEl = document.getElementById("log");
-    if (logEl) logEl.textContent = "Countdown stopped!";
+    state.countdownActive = false;
+    const suffix = state.isReady ? MSG_WAITING : MSG_READY;
+    setLog("Countdown stopped — " + suffix);
   });
 
   socket.on("reconnect_state", (data) => {
@@ -166,6 +184,8 @@
       if (browsingDisplay) browsingDisplay.style.display = "block";
       if (gameInfo) gameInfo.style.display = "none";
       applyVoteUpdate(data.vote_update);
+      state.isReady = !!data.is_ready;
+      setLog(state.isReady ? MSG_WAITING : MSG_VOTE + " · " + MSG_READY);
     }
   });
 
@@ -200,6 +220,8 @@
     if (gameInfo) gameInfo.style.display = "none";
 
     applyVoteUpdate(data.vote_update);
+    state.isReady = false;
+    setLog(MSG_VOTE + " · " + MSG_READY);
   });
 
   window.ready = ready;
