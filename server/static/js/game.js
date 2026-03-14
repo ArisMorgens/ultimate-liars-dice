@@ -871,25 +871,29 @@
         current_turn: state.lastState ? state.lastState.current_turn : null,
       });
     }
-    const diceImageUrl = helpers.diceImageSrc(data.bid.value);
     const challengerText = helpers.you(data.challenger);
     const bidderText = helpers.you(data.bidder);
     const losses = data.losses || {};
-    const lossParts = Object.entries(losses).map(([name, count]) => {
-      const label = helpers.you(name);
-      const lossText = count === 1 ? "1 die" : `${count} dice`;
-      const loseVerb = label === "You" ? "lose" : "loses";
-      return `${label} ${loseVerb} ${lossText}`;
-    });
-    const lossMessage = lossParts.length ? lossParts.join(". ") + "." : "";
+    const isGatlingExact = data.actual === data.bid.count && state.lastState && state.lastState.gatling;
+    const lossParts = isGatlingExact
+      ? ["Everyone else loses 1 die"]
+      : Object.entries(losses).map(([name, count]) => {
+          const label = helpers.you(name);
+          const lossText = count === 1 ? "1 die" : `${count} dice`;
+          const loseVerb = label === "You" ? "lose" : "loses";
+          return `${label} ${loseVerb} ${lossText}`;
+        });
     const eliminatedNames = (data.eliminated || []).map(helpers.you);
     const eliminatedText = eliminatedNames.length
-      ? ` ${eliminatedNames.join(", ")} ${eliminatedNames.length === 1 ? "is" : "are"} eliminated.`
+      ? `${eliminatedNames.join(", ")} ${eliminatedNames.length === 1 ? "is" : "are"} eliminated`
       : "";
-    const message = `${challengerText} challenged ${bidderText}. Bid was ${data.bid.count} x <img class="dice-img" src="${diceImageUrl}" alt="${data.bid.value}" style="width: 24px; height: 24px; vertical-align: middle;" />. Actual: ${data.actual}. ${lossMessage}`;
+    const diceSymbol = data.bid.value === 6 ? "★" : data.bid.value;
+    const possessive = bidderText === "You" ? "your" : `${bidderText}'s`;
+    const line1 = `${challengerText} called ${possessive} bluff`;
+    const line2 = [`Bid ${data.bid.count} × ${diceSymbol} · actual ${data.actual}`, ...lossParts, eliminatedText].filter(Boolean).join(" · ");
     const logEl = document.getElementById("log");
     if (logEl) {
-      logEl.innerHTML = message + eliminatedText;
+      logEl.textContent = line1 + "\n" + line2;
     }
 
     if (data.all_dice && state.lastState) {
