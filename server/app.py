@@ -666,12 +666,13 @@ def on_rematch_accept():
         return
 
     game.rematch_votes.add(token)
-    
-    # Count total players who were in the game (including eliminated ones)
-    total_players = len(game.all_game_players) if game.all_game_players else len(game.players)
 
-    # Check if all players who were in the game have voted for rematch
-    if len(game.rematch_votes) >= total_players and total_players > 1:
+    # Require all *connected* game players to vote (disconnected players can't vote, don't block rematch)
+    game_players = game.all_game_players if game.all_game_players else game.players
+    connected_game_players = [t for t in game_players if t in game.connected_tokens]
+    required = max(2, len(connected_game_players))
+
+    if len(game.rematch_votes) >= required:
         # Reset game state to lobby
         game.reset_for_rematch()
         
