@@ -614,7 +614,7 @@ def on_call_liar():
             emit_state_to_all()
             # Pick a random celebration video from the folder
             celebration_dir = os.path.join(BASE_DIR, "static", "assets", "celebration")
-            videos = [f for f in os.listdir(celebration_dir) if f.endswith(".mp4")]
+            videos = [f for f in os.listdir(celebration_dir) if f.endswith(".mp4")] if os.path.isdir(celebration_dir) else []
             payload = {
                 "winner": game.get_profile_name(game.winner_token)
             }
