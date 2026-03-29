@@ -128,15 +128,7 @@
       .join("");
   };
 
-  App.helpers.buildBiddingSequence = function buildBiddingSequence(useWild, maxDice) {
-    if (!useWild) {
-      const result = [];
-      for (let i = 1; i <= maxDice; i += 1) {
-        result.push({ count: i, isStar: false });
-      }
-      return result;
-    }
-
+  App.helpers.buildBiddingSequence = function buildBiddingSequence(maxDice) {
     const sequence = [];
     let normalCount = 1;
     let groupNum = 1;

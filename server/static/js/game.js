@@ -293,8 +293,8 @@
     }
 
     const maxDice = Object.values(currentState.dice_counts || {}).reduce((acc, v) => acc + v, 0);
-    const sequence = helpers.buildBiddingSequence(currentState.joker_star, 20);
-    const maxValue = currentState.joker_star ? 5 : 6;
+    const sequence = helpers.buildBiddingSequence(20);
+    const maxValue = 5;
 
     sequence.forEach((entry) => {
       const cell = document.createElement("div");

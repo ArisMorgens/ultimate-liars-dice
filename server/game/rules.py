@@ -113,10 +113,11 @@ def validate_wild_bid(current_bid, new_bid):
     return True, "Bid accepted"
 
 
-def count_dice_for_value(dice_by_profile, value, joker_star=True):
+def count_dice_for_value(dice_by_profile, value):
+    """Count dice matching value. 6s (stars) are wild and count for any non-star bid."""
     total = 0
     for dice in dice_by_profile.values():
         for die in dice:
-            if die == value or (joker_star and die == 6):
+            if die == value or (die == 6 and value != 6):
                 total += 1
     return total

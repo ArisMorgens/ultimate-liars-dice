@@ -20,7 +20,7 @@ class GameState:
         self.game_over = False
         self.winner_token = None
         self.countdown_active = False
-        self.settings = {"joker_star": True, "bidding_mode": "standard", "gatling": False}
+        self.settings = {"bidding_mode": "standard", "gatling": False}
         self.connected_tokens = set()  # currently online tokens
         self.token_dice_count = {}
         self.last_round_result = None
@@ -182,10 +182,8 @@ class GameState:
             return False, "Bid count must be at least 1"
 
         current_bid = None if self.current_bid is None else (self.current_bid[0], self.current_bid[1])
-        
-        # If joker_star is enabled AND we're bidding with a star (value=6), use wild bidding validation
-        # Otherwise, use standard bidding validation based on bidding_mode
-        if self.settings["joker_star"] and value == 6:
+
+        if value == 6:
             is_valid, message = validate_wild_bid(current_bid, (count, value))
         else:
             is_valid, message = validate_bid(current_bid, (count, value), self.settings["bidding_mode"])
@@ -262,7 +260,7 @@ class GameState:
             return False, "Game is over", None
 
         count, value, bidder_token = self.current_bid
-        actual = count_dice_for_value(self.dice, value, self.settings["joker_star"])
+        actual = count_dice_for_value(self.dice, value)
         bid_success = actual >= count
         loss_map = {}
         eliminated = []
@@ -394,7 +392,6 @@ class GameState:
             "game_over": self.game_over,
             "winner": self.get_profile_name(self.winner_token) if self.winner_token else None,
             "bidding_mode": self.settings["bidding_mode"],
-            "joker_star": self.settings["joker_star"],
             "gatling": self.settings["gatling"],
             "phase": self.phase,
             "has_rolled": has_rolled,
