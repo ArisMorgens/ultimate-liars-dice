@@ -253,7 +253,9 @@ def profile_image(profile_name):
                     svg_content = f.read()
                 if p.color:
                     svg_content = apply_svg_color(svg_content, p.color)
-                return Response(svg_content, mimetype="image/svg+xml")
+                resp = Response(svg_content, mimetype="image/svg+xml")
+                resp.headers["Cache-Control"] = "public, max-age=3600"
+                return resp
             return send_file(p.image, mimetype="image/png")
     # Return 404 if not found
     return "Profile image not found", 404
