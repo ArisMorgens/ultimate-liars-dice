@@ -177,7 +177,11 @@
   };
 
   App.socket.on("error", (data) => {
-    alert(data.msg);
+    const logEl = document.getElementById("log");
+    if (logEl) {
+      logEl.textContent = data.msg;
+      setTimeout(() => { if (logEl.textContent === data.msg) logEl.textContent = ""; }, 3000);
+    }
   });
 
   (function () {
