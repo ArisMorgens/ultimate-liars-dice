@@ -39,7 +39,7 @@
   });
 
   socket.on("bid_made", (data) => {
-    const bidderText = helpers.you(data.bidder);
+    const bidderText = helpers.escapeHtml(helpers.you(data.bidder));
     const diceImageUrl = helpers.diceImageSrc(data.value);
     const message = `Last bid: ${data.count} x <img class="dice-img" src="${diceImageUrl}" alt="${data.value}" style="width: 24px; height: 24px; vertical-align: middle;" /> by ${bidderText}`;
     const logEl = document.getElementById("log");

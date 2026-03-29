@@ -102,6 +102,10 @@
     });
   })();
 
+  App.helpers.escapeHtml = function escapeHtml(str) {
+    return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  };
+
   App.helpers.you = function you(name) {
     return name === App.state.profile ? "You" : name;
   };
