@@ -59,10 +59,6 @@
     if (gameInfo) gameInfo.style.display = "block";
     state.playerStatuses = {};
 
-    const turnEl = document.getElementById("turn");
-    if (turnEl) {
-      turnEl.textContent = "Turn order: " + JSON.stringify(data.players) + "\n";
-    }
     helpers.updateTurnDisplay(data.turn);
 
     const selectedMode = document.getElementById("selected_mode");
