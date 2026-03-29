@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, Response, send_file, jsonify
+from flask import Flask, render_template, request, Response, send_file, send_from_directory, jsonify
 from flask_socketio import SocketIO, emit
 from flask_compress import Compress
 import json
@@ -13,6 +13,7 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 DEFAULT_CELEBRATION_PATH = os.path.join(BASE_DIR, "static", "assets", "celebration", "default.mp4")
+DOCS_DIR = os.path.join(ROOT_DIR, "docs")
 
 from server.game.state import GameState
 
@@ -188,6 +189,12 @@ def check_start_countdown():
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/docs/<path:filename>")
+def serve_docs(filename):
+    """Serve documentation files from the docs/ folder."""
+    return send_from_directory(DOCS_DIR, filename, mimetype="text/plain; charset=utf-8")
 
 
 @app.route("/profile_emotes/<profile_name>")

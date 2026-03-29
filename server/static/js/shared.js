@@ -205,6 +205,92 @@
     });
   })();
 
+  // Rules modal
+  (function () {
+    var btn     = document.getElementById('rules_btn');
+    var modal   = document.getElementById('rules_modal');
+    var closeBtn = document.getElementById('rules_close');
+    var content = document.getElementById('rules_content');
+    if (!btn || !modal || !closeBtn || !content) return;
+
+    var rulesCache = null;
+
+    function mdInline(text) {
+      return text
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>');
+    }
+
+    function renderMarkdown(md) {
+      var lines = md.split('\n');
+      var out = [];
+      var inList = false;
+      var inPre = false;
+      var preLines = [];
+
+      for (var i = 0; i < lines.length; i++) {
+        var line = lines[i];
+
+        if (line.startsWith('```')) {
+          if (!inPre) { inPre = true; preLines = []; continue; }
+          else { inPre = false; out.push('<pre>' + preLines.join('\n') + '</pre>'); continue; }
+        }
+        if (inPre) { preLines.push(line); continue; }
+
+        if (line.startsWith('# ')) {
+          if (inList) { out.push('</ul>'); inList = false; }
+          out.push('<h1>' + mdInline(line.slice(2)) + '</h1>');
+        } else if (line.startsWith('## ')) {
+          if (inList) { out.push('</ul>'); inList = false; }
+          out.push('<h2>' + mdInline(line.slice(3)) + '</h2>');
+        } else if (line.startsWith('### ')) {
+          if (inList) { out.push('</ul>'); inList = false; }
+          out.push('<h3>' + mdInline(line.slice(4)) + '</h3>');
+        } else if (/^- /.test(line)) {
+          if (!inList) { out.push('<ul>'); inList = true; }
+          out.push('<li>' + mdInline(line.slice(2)) + '</li>');
+        } else if (line.trim() === '') {
+          if (inList) { out.push('</ul>'); inList = false; }
+        } else {
+          if (inList) { out.push('</ul>'); inList = false; }
+          out.push('<p>' + mdInline(line) + '</p>');
+        }
+      }
+      if (inList) out.push('</ul>');
+      return out.join('');
+    }
+
+    function openModal() {
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+      if (rulesCache !== null) return;
+      fetch('/docs/rules.md')
+        .then(function (r) { return r.text(); })
+        .then(function (md) {
+          rulesCache = md;
+          content.innerHTML = renderMarkdown(md);
+        })
+        .catch(function () {
+          content.textContent = 'Could not load rules.';
+        });
+    }
+
+    function closeModal() {
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+
+    btn.addEventListener('click', openModal);
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
+    });
+  })();
+
   // Preload dice images for the current theme so they're cached before the first roll.
   (function () {
     const theme = localStorage.getItem("diceTheme") || "default";
