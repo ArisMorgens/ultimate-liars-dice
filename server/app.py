@@ -337,6 +337,17 @@ def join_profile(data):
         emit("error", {"msg": "Missing player token"})
         return
 
+    # Validate custom display name (profile_name differs from base_profile when a custom name is used)
+    if isinstance(profile_name, str) and isinstance(base_profile, str) and profile_name != base_profile:
+        name = profile_name.strip()
+        if len(name) < 2 or len(name) > 18:
+            emit("error", {"msg": "Custom name must be 2–18 characters"})
+            return
+        if not name.isprintable():
+            emit("error", {"msg": "Custom name contains invalid characters"})
+            return
+        profile_name = name  # use the stripped version
+
     # If guest selected, create a new numbered guest profile
     if base_profile == "Guest":
         new_guest = game.create_guest_profile()
