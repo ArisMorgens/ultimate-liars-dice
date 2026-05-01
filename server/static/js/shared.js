@@ -219,6 +219,7 @@
       return text
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g, '<em>$1</em>')
         .replace(/`([^`]+)`/g, '<code>$1</code>');
     }
 
@@ -265,7 +266,7 @@
       modal.classList.add('open');
       modal.setAttribute('aria-hidden', 'false');
       if (rulesCache !== null) return;
-      fetch('/docs/rules.md')
+      fetch(window.RULES_URL || '/docs/rules.md')
         .then(function (r) { return r.text(); })
         .then(function (md) {
           rulesCache = md;

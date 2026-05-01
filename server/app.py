@@ -36,7 +36,16 @@ def inject_vs():
         except OSError:
             mtime = 0
         return f"/static/{filename}?v={mtime}"
-    return {"vs": vs}
+
+    def dv(filename):
+        filepath = os.path.join(ROOT_DIR, "docs", filename)
+        try:
+            mtime = int(os.path.getmtime(filepath))
+        except OSError:
+            mtime = 0
+        return f"/docs/{filename}?v={mtime}"
+
+    return {"vs": vs, "dv": dv}
 
 
 def get_available_dice_sets():
@@ -220,7 +229,7 @@ def profile_emotes(profile_name):
     except Exception:
         emotes = {}
     resp = jsonify(emotes)
-    resp.headers["Cache-Control"] = "public, max-age=3600"
+    resp.headers["Cache-Control"] = "no-cache"
     return resp
 
 
@@ -261,9 +270,9 @@ def profile_image(profile_name):
                 if p.color:
                     svg_content = apply_svg_color(svg_content, p.color)
                 resp = Response(svg_content, mimetype="image/svg+xml")
-                resp.headers["Cache-Control"] = "public, max-age=3600"
+                resp.headers["Cache-Control"] = "no-cache"
                 return resp
-            return send_file(p.image, mimetype="image/png")
+            return send_file(p.image, mimetype="image/png", max_age=0)
     # Return 404 if not found
     return "Profile image not found", 404
 
@@ -274,9 +283,9 @@ def profile_celebration(profile_name):
     all_profiles = game.profile_manager.standard_profiles + game.profile_manager.guest_profiles
     for p in all_profiles:
         if p.name == profile_name and p.celebration and os.path.exists(p.celebration):
-            return send_file(p.celebration, mimetype="video/mp4")
+            return send_file(p.celebration, mimetype="video/mp4", max_age=0)
     if os.path.exists(DEFAULT_CELEBRATION_PATH):
-        return send_file(DEFAULT_CELEBRATION_PATH, mimetype="video/mp4")
+        return send_file(DEFAULT_CELEBRATION_PATH, mimetype="video/mp4", max_age=0)
     return "Celebration video not found", 404
 
 

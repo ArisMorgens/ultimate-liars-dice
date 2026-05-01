@@ -14,7 +14,7 @@ Click **Roll Dice**. Only you can see your own dice.
 ### 2. Bid
 Players take turns bidding on how many dice of a certain value exist **across all players combined**.
 
-A bid is: *"X dice showing Y"* — e.g. *"3 twos"* means at least 3 dice total show a 2.
+A bid is: "*X dice showing Y*" — e.g. "*3 twos*" means at least 3 dice total show a 2.
 
 Each bid must be higher than the last:
 - **Standard** mode: raise the count, or keep the count and raise the face value.
@@ -30,7 +30,7 @@ All dice are revealed and counted. The loser is decided by the difference:
 
 ## The ★ (Wild)
 
-The **★** face counts as any value in every bid. So *"3 twos"* counts all 2s **and** all ★s.
+The **★** face counts as any value in every bid. So "*3 twos*" counts all 2s **and** all ★s.
 
 Each ★ bid is roughly half the next normal bid — bidding ★ is a stronger claim.
 
