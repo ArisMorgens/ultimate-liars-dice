@@ -6,6 +6,8 @@ import random
 import os
 import sys
 import re
+import logging
+logging.getLogger("werkzeug").setLevel(logging.ERROR)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.abspath(os.path.join(BASE_DIR, ".."))
@@ -21,7 +23,7 @@ PORT = 5000
 app = Flask(__name__)
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 31536000  # cache static assets for 1 year
 Compress(app)
-socketio = SocketIO(app, cors_allowed_origins="*")
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")
 
 game = GameState()
 SERVER_INSTANCE_ID = str(random.randint(100000, 999999))
@@ -849,4 +851,4 @@ if __name__ == "__main__":
     print("  To share with others, run in a new terminal:")
     print(f"    ngrok http {PORT}")
     print()
-    socketio.run(app, host="0.0.0.0", port=PORT)
+    socketio.run(app, host="0.0.0.0", port=PORT, debug=False)
