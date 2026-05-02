@@ -16,6 +16,8 @@ DOCS_DIR = os.path.join(ROOT_DIR, "docs")
 
 from server.game.state import GameState
 
+PORT = 5000
+
 app = Flask(__name__)
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 31536000  # cache static assets for 1 year
 Compress(app)
@@ -840,4 +842,11 @@ def on_disconnect():
 
 
 if __name__ == "__main__":
-    socketio.run(app, host="0.0.0.0", port=5000)
+    print()
+    print("  Game is running!")
+    print(f"  Visit http://localhost:{PORT} to play.")
+    print()
+    print("  To share with others, run in a new terminal:")
+    print(f"    ngrok http {PORT}")
+    print()
+    socketio.run(app, host="0.0.0.0", port=PORT)
