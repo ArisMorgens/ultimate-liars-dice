@@ -12,7 +12,6 @@ ROOT_DIR = os.path.abspath(os.path.join(BASE_DIR, ".."))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-DEFAULT_CELEBRATION_PATH = os.path.join(BASE_DIR, "static", "assets", "celebration", "default.mp4")
 DOCS_DIR = os.path.join(ROOT_DIR, "docs")
 
 from server.game.state import GameState
@@ -62,7 +61,7 @@ def get_available_dice_sets():
 def build_available_profiles_payload():
     profiles = []
     for p in game.profile_manager.standard_profiles:
-        profiles.append({"name": p.name, "emoji": p.emoji or ""})
+        profiles.append({"name": p.name})
     return profiles
 
 
@@ -272,20 +271,23 @@ def profile_image(profile_name):
                 resp = Response(svg_content, mimetype="image/svg+xml")
                 resp.headers["Cache-Control"] = "no-cache"
                 return resp
-            return send_file(p.image, mimetype="image/png", max_age=0)
+            mimetypes_map = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+            ext = os.path.splitext(p.image)[1].lower()
+            mimetype = mimetypes_map.get(ext, "image/png")
+            return send_file(p.image, mimetype=mimetype, max_age=0)
     # Return 404 if not found
     return "Profile image not found", 404
 
 
-@app.route("/profile_celebration/<profile_name>")
-def profile_celebration(profile_name):
-    """Serve profile celebration videos (falls back to default)"""
+@app.route("/profile_celebration/<profile_name>/<filename>")
+def profile_celebration(profile_name, filename):
+    """Serve a specific celebration video from a profile's folder."""
     all_profiles = game.profile_manager.standard_profiles + game.profile_manager.guest_profiles
     for p in all_profiles:
-        if p.name == profile_name and p.celebration and os.path.exists(p.celebration):
-            return send_file(p.celebration, mimetype="video/mp4", max_age=0)
-    if os.path.exists(DEFAULT_CELEBRATION_PATH):
-        return send_file(DEFAULT_CELEBRATION_PATH, mimetype="video/mp4", max_age=0)
+        if p.name == profile_name:
+            for path in p.celebrations:
+                if os.path.basename(path) == filename and os.path.exists(path):
+                    return send_file(path, mimetype="video/mp4", max_age=0)
     return "Celebration video not found", 404
 
 
@@ -659,11 +661,11 @@ def on_call_liar():
             if winner_profile and winner_profile.image:
                 payload["winner_profile_image"] = f"/profile_image/{base_profile}"
 
-            if winner_profile and winner_profile.celebration and os.path.exists(winner_profile.celebration):
-                # Use profile-specific celebration video served via dedicated route
-                payload["celebration_video_url"] = f"/profile_celebration/{base_profile}"
+            if winner_profile and winner_profile.celebrations:
+                chosen = random.choice(winner_profile.celebrations)
+                filename = os.path.basename(chosen)
+                payload["celebration_video_url"] = f"/profile_celebration/{base_profile}/{filename}"
             elif videos:
-                # Fallback to random video from celebration folder
                 chosen_video = random.choice(videos)
                 payload["celebration_video_url"] = f"/static/assets/celebration/{chosen_video}"
             # If no videos, do not include celebration_video_url

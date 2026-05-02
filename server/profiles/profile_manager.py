@@ -1,13 +1,28 @@
 import os
 import random
 
+IMAGE_EXTENSIONS = (".svg", ".png", ".jpg", ".jpeg", ".webp")
+
+def _find_file(folder, extensions):
+    for ext in extensions:
+        for fname in os.listdir(folder):
+            if fname.lower().endswith(ext):
+                return os.path.join(folder, fname)
+    return None
+
+def _find_all_files(folder, extensions):
+    return [
+        os.path.join(folder, fname)
+        for fname in os.listdir(folder)
+        if any(fname.lower().endswith(ext) for ext in extensions)
+    ]
+
 class Profile:
-    def __init__(self, name, emoji=None, image=None, color=None, celebration=None):
+    def __init__(self, name, image=None, color=None, celebrations=None):
         self.name = name
-        self.emoji = emoji
         self.image = image
         self.color = color
-        self.celebration = celebration
+        self.celebrations = celebrations or []
         self.sid = None  # assigned player
 
 class ProfileManager:
@@ -34,25 +49,14 @@ class ProfileManager:
 
     def load_standard_profiles(self):
         profiles = []
-        
+
         # Load Guest profile from root if it exists
         guest_path = os.path.join(self.profiles_folder, "Guest")
         if os.path.isdir(guest_path):
-            emoji = None
-            emoji_path = os.path.join(guest_path, "emoji.txt")
-            if os.path.exists(emoji_path):
-                with open(emoji_path, "r", encoding="utf-8") as f:
-                    emoji = f.read().strip()
-            svg_path = os.path.join(guest_path, "guest-avatar.svg")
-            image_path = os.path.join(guest_path, "profile.png")
-            if os.path.exists(svg_path):
-                image = svg_path
-            else:
-                image = image_path if os.path.exists(image_path) else None
-            celebration_path = os.path.join(guest_path, "celebration.mp4")
-            celebration = celebration_path if os.path.exists(celebration_path) else None
-            profiles.append(Profile(name="Guest", emoji=emoji, image=image, celebration=celebration))
-        
+            image = _find_file(guest_path, IMAGE_EXTENSIONS)
+            celebrations = _find_all_files(guest_path, (".mp4",))
+            profiles.append(Profile(name="Guest", image=image, celebrations=celebrations))
+
         # Load custom profiles from custom/ folder
         custom_folder = os.path.join(self.profiles_folder, "custom")
         if os.path.isdir(custom_folder):
@@ -60,18 +64,10 @@ class ProfileManager:
                 folder_path = os.path.join(custom_folder, name)
                 if name.startswith("__") or not os.path.isdir(folder_path):
                     continue  # skip __pycache__ and files
-                # read optional image and emoji
-                image_path = os.path.join(folder_path, "profile.png")
-                emoji_path = os.path.join(folder_path, "emoji.txt")
-                emoji = None
-                if os.path.exists(emoji_path):
-                    with open(emoji_path, "r", encoding="utf-8") as f:
-                        emoji = f.read().strip()
-                image = image_path if os.path.exists(image_path) else None
-                celebration_path = os.path.join(folder_path, "celebration.mp4")
-                celebration = celebration_path if os.path.exists(celebration_path) else None
-                profiles.append(Profile(name=name, emoji=emoji, image=image, celebration=celebration))
-        
+                image = _find_file(folder_path, IMAGE_EXTENSIONS)
+                celebrations = _find_all_files(folder_path, (".mp4",))
+                profiles.append(Profile(name=name, image=image, celebrations=celebrations))
+
         return profiles
 
 
@@ -108,10 +104,9 @@ class ProfileManager:
         name = f"Guest {self.guest_counter}"
         self.guest_counter += 1
         base_guest = next((p for p in self.standard_profiles if p.name == "Guest"), None)
-        emoji = base_guest.emoji if base_guest else "👤"
         image = base_guest.image if base_guest else None
-        celebration = base_guest.celebration if base_guest else None
+        celebrations = base_guest.celebrations if base_guest else []
         color = self.pick_guest_color()
-        p = Profile(name=name, emoji=emoji, image=image, color=color, celebration=celebration)
+        p = Profile(name=name, image=image, color=color, celebrations=celebrations)
         self.guest_profiles.append(p)
         return p
