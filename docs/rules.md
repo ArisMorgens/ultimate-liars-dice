@@ -1,4 +1,4 @@
-# How to Play Liar's Dice
+# How to Play Ultimate Liar's Dice
 
 ## Goal
 Be the last player with dice. Lose all your dice and you're out.

@@ -1,5 +1,5 @@
 [project]
-name = "liars-dice"
+name = "ultimate-liars-dice"
 version = "0.1.0"
 description = "A web-based multiplayer Liar's Dice game"
 requires-python = ">=3.10"

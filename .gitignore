@@ -1,4 +1,6 @@
 .venv
 uv.lock
+*.egg-info/
+.pytest_cache/
 /server/profiles/custom/*/
 __pycache__/

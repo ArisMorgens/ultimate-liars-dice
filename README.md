@@ -1,48 +1,56 @@
-# Liar's Dice
+# Ultimate Liar's Dice
 
-A web-based Liar's Dice game implementation.
+A fully vibe-coded, web-based multiplayer Liar's Dice game. Play in your browser - roll dice, bluff, and call out your opponents. Game rules are [here](docs/rules.md).
 
-## Setup Instructions
+## Setup
 
-### 1. Clone the Repository
+### Using uv (recommended)
+
+[uv](https://docs.astral.sh/uv/) handles the virtual environment and dependencies automatically.
 
 ```bash
-git clone <repository-url>
-cd liars-dice
+git clone https://github.com/ArisMorgens/ultimate-liars-dice.git
+cd ultimate-liars-dice
+uv sync
+uv run server/app.py
 ```
 
-### 2. Create a Virtual Environment
+### Using pip
 
 ```bash
+git clone https://github.com/ArisMorgens/ultimate-liars-dice.git
+cd ultimate-liars-dice
 python -m venv .venv
-```
-
-### 3. Activate the Virtual Environment
-
-```bash
 source .venv/bin/activate
-```
-
-### 4. Install Requirements
-
-```bash
-pip install -r server/requirements.txt
-```
-
-### 5. Run the Application
-
-```bash
+pip install -e .
 python server/app.py
 ```
 
-The application will start running on `http://localhost:5000`
+The game runs at `http://localhost:5000`.
 
-### 6. Share Your Game (Optional)
+---
 
-To share your game with others using ngrok:
+## Playing Over the Internet
+
+To share your game with players outside your local network, use [ngrok](https://ngrok.com) to create a public tunnel.
+
+### 1. Install ngrok
+
+Install and authenticate directly from [ngrok.com/download](https://ngrok.com/download).
+
+### 2. Start the tunnel
+
+With the game already running on port 5000:
 
 ```bash
 ngrok http 5000
 ```
 
-Ngrok will provide you with a public URL that you can share with other players.
+ngrok will print a public URL to share with your players.
+
+---
+
+## Adding Custom Profiles
+
+You can create custom profiles, by dropping a folder into `server/profiles/custom/`.
+See [`server/profiles/custom/README.md`](server/profiles/custom/README.md) for the full format.
